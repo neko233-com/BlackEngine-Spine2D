@@ -118,7 +118,7 @@ fn main(){
         }
     }
     if(!gpu && !reference){return;}
-    Need(os.platform()=="macos","GPU and reference harnesses currently require macOS");
+    Need(os.platform()=="macos" && Command("/usr/bin/uname",["-m"],os.cwd())=="arm64","GPU and reference harnesses require Apple Silicon macOS");
     Prepare(fetch,reference);
     if(gpu){Oracle(w,"GpuReadback");}
     if(reference){Oracle(w,"Compare");Oracle(w,"Geometry");}

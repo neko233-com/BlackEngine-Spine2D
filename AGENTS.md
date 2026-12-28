@@ -1,5 +1,7 @@
 # AGENTS
 
+- macOS 永久只支持 Apple Silicon arm64。禁止新增 Intel Mac 构建、测试或分发目标。Windows 和 Linux x64 不受影响。
+
 - 库名 `BlackEngine-Spine2D` 1.0.0，单入口 `src/Spine.wang`；公共类型保留在入口，解析与求解的内部实现放在 `src/spine2d/`。
 - 公开 API 全部 PascalCase，类字段 snake_case，内部 helper 可 snake_case。
 - 本仓库自包含：`src/vendor/` 固定 `Spine43.wang`、`Bmath.wang`、`Image.wang`、`Png.wang`、`Deflate.wang` 快照；`src/Spine.wang` 用 `import "vendor/Spine43.wang" as Spine43;` 与 `import "vendor/Image.wang" as Image;`。本仓库独立维护，消费方由锁文件选择提交。
