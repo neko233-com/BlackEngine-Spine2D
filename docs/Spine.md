@@ -1,24 +1,10 @@
-# BlackEngine-Spine
+# BlackEngine-Spine2D 1.x 游戏层接口
 
-**本模块已内置进 BlackEngine**（`src/lib/Spine.wang`，`import Spine;`，包 `packages/spine`，文档 `docs/Spine.md`）。本仓库是 public 的独立发行镜像，自包含可单独编译。
-
-[Spine.wang](src/Spine.wang) 是 BlackEngine 内置的 Spine 4.3 游戏层模块，与 `Spine43.wang` 同层。公开 API 全部 PascalCase，字段沿用仓库 snake_case。底层是纯 Wang 的 `blackengine-spine43` 子集（非官方 Spine Runtime，不依赖 Unity / C# / 官方二进制）。
-
-## 引入
-
-标准写法：
-
-```wang
-import Spine;
-```
-
-引擎内：直接可用（模块位于 `src/lib/Spine.wang`）。
-
-外部工程或本仓库内：通过 `wang.toml` 依赖，依赖 key 即导入名（大写标识符已实测可编译）：
+这里记录 [src/Spine.wang](../src/Spine.wang) 中现有的 `Player` 接口。需要 JSON / SKEL、受约束的物理动画、多页纹理和 GPU 蒙皮时请用 [Rig 接口](../README.md)。
 
 ```toml
 [dependencies]
-Spine = { path = "../BlackEngine/packages/spine" }
+Spine = { path = "../BlackEngine-Spine2D" }
 ```
 
 ```wang
@@ -31,8 +17,6 @@ Spine.Tick(player, 0.016);
 Spine.Collect(player, asset.sheet);
 let batch = Spine.Batch(player);
 ```
-
-包清单：BlackEngine 内 `packages/spine/wang.toml`（`name = "blackengine-spine"`，`version = "1.0.0"`，`entry = "../../src/lib/Spine.wang"`）；独立仓库 `wang.toml` 指向 `src/Spine.wang`。本仓库 `src/vendor/` 固定底层快照（`Spine43.wang`、`Bmath.wang`、`Image.wang`、`Png.wang`），无外部路径依赖。GPU 蒙皮继续由 `SpineGpu.wang` 负责，本模块不依赖窗口或 GPU。
 
 ## 功能
 
@@ -53,20 +37,11 @@ let batch = Spine.Batch(player);
 - 单事件队列满 64 后丢弃新事件并累加 `DropCount`；一次循环跨越多个周期最多推 8 条 LOOP。
 - 换装/精灵覆盖修改骨架实例；每个角色各自加载，不共享 Asset。
 
-## 限制
+## 范围
 
-原生兼容：Spine43 解析器不依赖 `bytes`，默认 `wang build` 可原生编译；热更开发使用 `wang run -w` / `wang build-lib`。
+`LoadAsset` 面向单页 4.3 JSON 子集，使用固定调色板做软件预览。复杂约束、变形和多页图集由 `ParseJson` 和 `ParseSkel` 创建的 `Rig` 处理。应用应为每个角色各自创建实例。
 
-与底层 `Spine43` 一致：不支持事件时间线、slot 颜色/附件时间线、IK / transform / physics、deform、混叠合成、PMA、outline shader、UUID 特性、旋转或裁剪区域、多页图集。`SetSprite` 不校验图集 key，`Collect` 时才报 `missing atlas region`；`RenderPreview*` 仅绘制 region 附件，mesh 槽位跳过。`wang run` 加载含 animations 的骨架会触发上游解释器栈溢出（无动画骨架正常），用 `wang test` 验证。
-
-## 验证
-
-```powershell
-$w = "build\toolchain\wang.exe"
-& $w check src\lib\Spine.wang
-& $w test tests\Spine.test.wang -j 1
+```sh
+../wang/target/release/wang test tests/Spine.test.wang -j 1
+../wang/target/release/wang test tests/Spine.test.wang -j 1 --native
 ```
-
-结果：`check` 通过（5 模块 / 249 函数 / 42 struct）；`tests/Spine.test.wang` 解释器 14/14 通过。
-
-独立发行镜像见 `neko233-com/BlackEngine-Spine-SDK`（public）；内置版本以 BlackEngine 仓库 `src/lib/Spine.wang` 为准。

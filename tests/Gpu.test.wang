@@ -1,0 +1,93 @@
+import "../src/Spine.wang" as spine;
+@Version("1")
+fn Atlas()->string{return "a.png\nsize:64,64\nbody\nbounds:0,0,20,20\nmark\nbounds:20,0,12,12\n\nb.png\nsize:32,32\ncap\nbounds:0,0,8,8\n";}
+fn Model()->string{
+    return r#"{
+      "skeleton":{"spine":"4.3.75"},
+      "bones":[{"name":"root"},{"name":"jaw","parent":"root","x":4,"y":2}],
+      "slots":[{"name":"shirt","bone":"root","attachment":"body"},{"name":"face","bone":"jaw","attachment":"mark"},{"name":"hat","bone":"jaw","attachment":"cap"}],
+      "skins":[{"name":"default","attachments":{
+        "shirt":{"body":{"type":"mesh","uvs":[0,0,1,0,1,1],"triangles":[0,1,2],
+          "vertices":[2,0,0,0,0.25,1,1,0,0.75,1,0,12,0,1,1,1,12,10,1]}},
+        "face":{"mark":{"width":12,"height":12},"mask":{"type":"clipping","end":"hat","vertexCount":3,"vertices":[-4,-4,4,-4,0,8]}},
+        "hat":{"cap":{"width":8,"height":8}}
+      }},{"name":"alt","attachments":{"hat":{"cap":{"path":"mark","width":12,"height":12}}}}],
+      "animations":{
+        "idle":{"bones":{"jaw":{"rotate":[{},{"time":1,"value":45}]}},
+           "slots":{"face":{"alpha":[{"value":1},{"time":0.5,"value":0},{"time":1,"value":1}]}},
+           "attachments":{"default":{"shirt":{"body":{"deform":[{},{"time":1,"vertices":[4,0,4,0]}]}}}}},
+        "shuffle":{"drawOrder":[{"time":0.2,"offsets":[{"slot":"hat","offset":-1}]}]}
+      }
+    }"#;
+}
+fn NewRig()->spine.Rig{
+    let a=spine.ParseJson(Model(),Atlas());
+    if(!a.ok){Panic(a.error);}
+    return a;
+}
+// Independent software expansion of the public GPU buffer contract.
+fn Compare(a:spine.Rig,b:spine.Rig){
+    let g=a.gpu;
+    Assert(g.ready && a.count==0 && b.count==3 && g.indices.Len()==b.triangles*3);
+    var cursor:int32=0;
+    for slot in 0..b.count{
+        let item=b.surfaces.Get(slot);
+        for j in 0..item.indices.Len(){
+            let k=item.indices.Get(j)*4;let v=g.indices.Get(cursor)*8;
+            let base=g.vertices.Get(v) as int32;let count=g.vertices.Get(v+1) as int32;let delta=g.vertices.Get(v+5) as int32;
+            var x=0.0;var y=0.0;
+            for h in 0..count{
+                let i=(base+h)*4;let offset=(g.weights.Get(i+2) as int32)*8;let w=g.weights.Get(i+3);
+                var u=g.weights.Get(i);var z=g.weights.Get(i+1);
+                if(delta>=0){u+=g.palette.Get(4*(delta+h));z+=g.palette.Get(4*(delta+h)+1);}
+                x+=w*(u*g.palette.Get(offset)+z*g.palette.Get(offset+1)+g.palette.Get(offset+2));
+                y+=w*(u*g.palette.Get(offset+4)+z*g.palette.Get(offset+5)+g.palette.Get(offset+6));
+            }
+            Assert(Math.Abs(x-item.xyuv.Get(k))<0.000001 && Math.Abs(y-item.xyuv.Get(k+1))<0.000001);
+            Assert(g.vertices.Get(v+2)==item.xyuv.Get(k+2) && g.vertices.Get(v+3)==item.xyuv.Get(k+3));
+            cursor+=1;
+        }
+    }
+}
+@Test
+fn WeightedDeformAndZeroAlpha(){
+    let a=NewRig();let b=NewRig();let before=a.cpu_frames;
+    for tick in 0..60{
+        if(tick==29){Assert(a.Seek(0.5) && b.Seek(0.5));Assert(a.UpdateGpu(0) && b.Update(0));}else{
+            Assert(a.UpdateGpu(1) && b.Update(1));}
+        if(tick==29){
+            Assert(a.gpu.palette.Get((a.model.bones.Len()+1)*8+3)==0.0 && b.count==2);
+        }else{Compare(a,b);}
+        Assert(a.gpu.revision==1 && a.gpu.runs.Len()==2 && a.gpu.runs.Get(0).count==9);
+    }
+    Assert(a.cpu_frames==before && a.gpu.submissions==60 && a.gpu.fallbacks==0);
+}
+@Test
+fn LayoutChangesAndInstanceIsolation(){
+    let a=NewRig();let b=NewRig();Assert(a.UpdateGpu(1) && b.UpdateGpu(1));
+    Assert(a.Skin("alt") && a.UpdateGpu(0) && a.gpu.revision==2 && a.gpu.runs.Len()==1);
+    Assert(b.gpu.revision==1 && b.gpu.runs.Len()==2);
+    Assert(a.Play("shuffle",false) && a.UpdateGpu(18) && a.gpu.revision==3);
+    Assert(a.gpu.order.Get(1)==2 && b.gpu.order.Get(1)==1);
+    Assert(a.Slot("face","") && a.UpdateGpu(0) && a.gpu.revision==4);
+    Assert(!a.UpdateGpu(-1) && !a.gpu.ready);
+    a.Close();Assert(!a.gpu.ready && a.gpu.palette.Len()==0 && !a.UpdateGpu(1) && b.UpdateGpu(1));
+}
+@Test
+fn MaskFallbackDoesNotDoubleStep(){
+    let a=NewRig();let b=NewRig();Assert(a.UpdateGpu(0));let before=a.gpu.revision;
+    Assert(a.Slot("face","mask") && b.Slot("face","mask"));
+    Assert(a.UpdateGpu(3) && b.Update(3) && a.time==b.time && a.triangles==b.triangles);
+    Assert(!a.gpu.ready && a.gpu.fallbacks==1 && a.gpu.reason=="active clipping mask");
+    a.Reset("face");Assert(a.UpdateGpu(0) && a.gpu.ready && a.gpu.revision==before);
+    let time=a.time;Assert(a.CpuMesh() && !a.gpu.ready && a.time==time);
+}
+@Test
+fn UnsupportedLayoutKeepsAllWeights(){
+    var influences="17";
+    for i in 0..17{influences+=",0,0,0,0.058823529411764705";}
+    let raw=Model().Replace("2,0,0,0,0.25,1,1,0,0.75",influences);
+    let rig=spine.ParseJson(raw,Atlas());
+    Assert(rig.ok && rig.UpdateGpu(1) && !rig.gpu.ready && rig.gpu.fallbacks==1);
+    Assert(rig.gpu.reason=="more than 16 weights per vertex" && rig.triangles==5);
+}

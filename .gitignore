@@ -4,3 +4,18 @@
 /build/
 /out/
 .wang-cache/
+# Local fixtures and test artefacts
+/target/
+/dist/
+/.wang-tmp/
+.DS_Store
+*.dSYM/
+*.log
+*.wanglib
+*.skel
+*.atlas
+*.png
+*.tgz
+*.zip
+*.dylib
+*.wasm

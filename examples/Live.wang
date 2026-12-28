@@ -1,0 +1,23 @@
+import "../src/Spine.wang" as spine2d;
+@Version("1")
+fn main(){
+    let atlas="actor.png\nsize:64,64\nflag\nbounds:0,0,20,10";
+    let model=r#"{
+      "skeleton":{"spine":"4.3.75"},
+      "bones":[{"name":"root"},{"name":"flag","parent":"root","length":20}],
+      "slots":[{"name":"banner","bone":"flag","attachment":"flag"}],
+      "constraints":[{"type":"physics","name":"wind","bone":"flag","rotate":1,"y":1}],
+      "skins":[{"name":"default","attachments":{"banner":{"flag":{"width":20,"height":10}}}}],
+      "animations":{"idle":{"bones":{"root":{"translatey":[{},{"time":0.5,"value":8},{"time":1}]}}}}
+    }"#;
+    let actor=spine2d.ParseJson(model,atlas);
+    if(!actor.ok){Panic(actor.error);}
+    Assert(actor.Play("idle",true) && actor.Constraint(0,"wind",0.4));
+    for i in 0..120{
+        Assert(actor.UpdateGpu(1));
+        // Submit actor.gpu or the fallback surfaces to the host renderer.
+        Assert(actor.gpu.ready && actor.triangles==2);
+    }
+    Io.Println("frames="+ToString(actor.gpu.submissions)+" layout uploads="+ToString(actor.gpu.revision));
+    actor.Close();
+}
