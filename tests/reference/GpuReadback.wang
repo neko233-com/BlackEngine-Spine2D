@@ -4,7 +4,7 @@ import "../../src/Spine.wang" as spine;
 import os;
 @Version("1")
 fn GL(name:string)->ptr{
-    let p=Ptr.Resolve("/System/Library/Frameworks/OpenGL.framework/OpenGL",name);
+    const p=Ptr.Resolve("/System/Library/Frameworks/OpenGL.framework/OpenGL",name);
     if(Ptr.IsNull(p)){Panic("OpenGL missing "+name);}return p;
 }
 fn Put(p:ptr,i:int32,value:float64){
@@ -12,9 +12,9 @@ fn Put(p:ptr,i:int32,value:float64){
 }
 fn Float(p:ptr,i:int32)->float64{return Math.Float32FromBits(Ptr.LoadI32(Ptr.Add(p,i*4)) as uint32);}
 fn Context(cell:ptr)->ptr{
-    let options=[99,4096,73,8,24,0];
+    const options=[99,4096,73,8,24,0];
     for i in 0..6{Ptr.StoreI32(Ptr.Add(cell,4*i),options.Get(i));}
-    let pixel=Ptr.Add(cell,24);let ctx=Ptr.Add(cell,32);
+    const pixel=Ptr.Add(cell,24);const ctx=Ptr.Add(cell,32);
     Assert(Ptr.CallI32(GL("CGLChoosePixelFormat"),cell,pixel,Ptr.Add(cell,40))==0);
     Assert(Ptr.CallI32(GL("CGLCreateContext"),Ptr.LoadPtr(pixel),0,ctx)==0);
     Ptr.CallI32(GL("CGLDestroyPixelFormat"),Ptr.LoadPtr(pixel));
@@ -22,29 +22,29 @@ fn Context(cell:ptr)->ptr{
     return Ptr.LoadPtr(ctx);
 }
 fn Shader(kind:int64,text:string,cell:ptr)->int64{
-    let shader=Ptr.CallI32(GL("glCreateShader"),kind);let str=Ptr.ToCstr(text);
+    const shader=Ptr.CallI32(GL("glCreateShader"),kind);const str=Ptr.ToCstr(text);
     Ptr.StorePtr(cell,str);Ptr.CallVoid(GL("glShaderSource"),shader,1,cell,0);Ptr.Free(str);
     Ptr.CallVoid(GL("glCompileShader"),shader);Ptr.CallVoid(GL("glGetShaderiv"),shader,35713,cell);
     if(Ptr.LoadI32(cell)==0){Ptr.CallVoid(GL("glGetShaderInfoLog"),shader,2047,0,cell);Panic(Ptr.ReadCstr(cell));}
     return shader;
 }
 fn Name(program:int64,key:string)->int64{
-    let name=Ptr.ToCstr(key);let id=Ptr.CallI32(GL("glGetUniformLocation"),program,name);Ptr.Free(name);Assert(id>=0);return id;
+    const name=Ptr.ToCstr(key);const id=Ptr.CallI32(GL("glGetUniformLocation"),program,name);Ptr.Free(name);Assert(id>=0);return id;
 }
 fn Program(cell:ptr)->int64{
-    let v=Shader(35633,"#version 120\n"+spine.SkinningGLSL()+r#"
+    const v=Shader(35633,"#version 120\n"+spine.SkinningGLSL()+r#"
 varying vec4 result;
 void main(){
     result=vec4(skin(),binding.zw);
     vec2 coord=vec2(mod(vertexInfo.z,256.0),floor(vertexInfo.z/256.0))+vec2(0.5);
     gl_Position=vec4(coord*vec2(2.0/256.0,2.0*texel.w)-1.0,0.0,1.0);
 }"#,cell);
-    let f=Shader(35632,r#"#version 120
+    const f=Shader(35632,r#"#version 120
 varying vec4 result;
 void main(){gl_FragColor=result;}"#,cell);
-    let p=Ptr.CallI32(GL("glCreateProgram"));let attach=GL("glAttachShader");
+    const p=Ptr.CallI32(GL("glCreateProgram"));const attach=GL("glAttachShader");
     Ptr.CallVoid(attach,p,v);Ptr.CallVoid(attach,p,f);
-    let a=Ptr.ToCstr("binding");let b=Ptr.ToCstr("vertexInfo");
+    const a=Ptr.ToCstr("binding");const b=Ptr.ToCstr("vertexInfo");
     Ptr.CallVoid(GL("glBindAttribLocation"),p,0,a);Ptr.CallVoid(GL("glBindAttribLocation"),p,1,b);Ptr.Free(a);Ptr.Free(b);
     Ptr.CallVoid(GL("glLinkProgram"),p);Ptr.CallVoid(GL("glGetProgramiv"),p,35714,cell);Assert(Ptr.LoadI32(cell)!=0);
     Ptr.CallVoid(GL("glDeleteShader"),v);Ptr.CallVoid(GL("glDeleteShader"),f);
@@ -56,26 +56,26 @@ void main(){gl_FragColor=result;}"#,cell);
 fn Texture(channel:int32,n:int32,buffer:ptr,ids:ptr){
     Ptr.CallVoid(GL("glActiveTexture"),33984+channel);
     Ptr.CallVoid(GL("glBindTexture"),3553,Ptr.LoadI32(Ptr.Add(ids,channel*4)));
-    let prop=GL("glTexParameteri");Ptr.CallVoid(prop,3553,10241,9728);Ptr.CallVoid(prop,3553,10240,9728);
+    const prop=GL("glTexParameteri");Ptr.CallVoid(prop,3553,10241,9728);Ptr.CallVoid(prop,3553,10240,9728);
     Ptr.CallVoid(GL("glTexImage2D"),3553,0,34836,256,n,0,6408,5126,buffer);
 }
 fn Check(model:string,clip:string,kind:string,cell:ptr,program:int64)->int64{
-    let path="4.3/"+model+"/"+model;
-    let raw=Sys.FsReadByteBuf(path+"-pro."+kind);
-    let sheet=Sys.FsReadByteBuf(path+".atlas").AsString();
-    let rig=spine.Parse(raw,kind,sheet);let cpu=spine.Parse(raw,kind,sheet);
+    const path="4.3/"+model+"/"+model;
+    const raw=Sys.FsReadByteBuf(path+"-pro."+kind);
+    const sheet=Sys.FsReadByteBuf(path+".atlas").AsString();
+    const rig=spine.Parse(raw,kind,sheet);const cpu=spine.Parse(raw,kind,sheet);
     Assert(rig.Play(clip,true) && cpu.Play(clip,true));Assert(rig.ResetPhysics() && cpu.ResetPhysics());
     Assert(rig.UpdateGpu(0) && cpu.Update(0));
-    let ids=Ptr.Add(cell,64);let output=Ptr.Add(cell,80);
+    const ids=Ptr.Add(cell,64);const output=Ptr.Add(cell,80);
     Ptr.CallVoid(GL("glGenTextures"),3,ids);Ptr.CallVoid(GL("glGenFramebuffers"),1,output);
-    let fbo=Ptr.LoadI32(output);Ptr.CallVoid(GL("glBindFramebuffer"),36160,fbo);
-    let data=Ptr.Alloc(4194304);let vertices=Ptr.Alloc(4194304);let pixels=Ptr.Alloc(4194304);
-    let slot=Name(program,"texel");let g=rig.gpu;
+    const fbo=Ptr.LoadI32(output);Ptr.CallVoid(GL("glBindFramebuffer"),36160,fbo);
+    const data=Ptr.Alloc(4194304);const vertices=Ptr.Alloc(4194304);const pixels=Ptr.Alloc(4194304);
+    const slot=Name(program,"texel");const g=rig.gpu;
     var revision:int64= -1;var samples:int64=0;var worst=0.0;
     for frame in 0..60{
         Assert(rig.UpdateGpu(1) && cpu.Update(1));
         if(!g.ready){Panic(g.reason);}
-        let n=g.vertices.Len()/8;let rows=(n+255)/256;
+        const n=g.vertices.Len()/8;const rows=(n+255)/256;
         Assert(g.palette.Len()<=1048576 && g.weights.Len()<=1048576 && g.vertices.Len()<=1048576 && n>0);
         if(revision!=g.revision){
             for i in 0..g.vertices.Len(){Put(vertices,i,g.vertices.Get(i));}
@@ -99,13 +99,13 @@ fn Check(model:string,clip:string,kind:string,cell:ptr,program:int64)->int64{
         Assert(Ptr.CallI32(GL("glGetError"))==0);
         var cursor:int32=0;
         for i in 0..cpu.count{
-            let surface=cpu.surfaces.Get(i);
+            const surface=cpu.surfaces.Get(i);
             for j in 0..surface.indices.Len(){
                 while(cursor<g.indices.Len() && g.palette.Get((g.vertices.Get(8*g.indices.Get(cursor)+4) as int32)*4+3)==0.0){cursor+=1;}
-                Assert(cursor<g.indices.Len());let gpu_index=g.indices.Get(cursor);
-                let src=surface.indices.Get(j);
+                Assert(cursor<g.indices.Len());const gpu_index=g.indices.Get(cursor);
+                const src=surface.indices.Get(j);
                 for k in 0..4{
-                    let diff=Math.Abs(Float(pixels,gpu_index*4+k)-surface.xyuv.Get(src*4+k));
+                    const diff=Math.Abs(Float(pixels,gpu_index*4+k)-surface.xyuv.Get(src*4+k));
                     if(diff>worst){worst=diff;}
                     Assert(diff<0.002 && (k<2 || diff<0.00001));
                 }
@@ -122,9 +122,9 @@ fn Check(model:string,clip:string,kind:string,cell:ptr,program:int64)->int64{
 }
 fn main(){
     if(os.platform()!="macos"){Panic("GPU readback requires macOS");}
-    let cell=Ptr.Alloc(2048);let context=Context(cell);
+    const cell=Ptr.Alloc(2048);const context=Context(cell);
     Io.Println(Ptr.ReadCstr(Ptr.CallPtr(GL("glGetString"),7937)));
-    let program=Program(cell);var samples:int64=0;
+    const program=Program(cell);var samples:int64=0;
     for kind in ["json","skel"]{
         samples+=Check("stretchyman","sneak",kind,cell,program);
         samples+=Check("celestial-circus","swing",kind,cell,program);

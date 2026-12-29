@@ -19,7 +19,7 @@ fn Sample()->string{
 }
 @Test
 fn AtlasBoundsAndPaths(){
-    let page=atlas.Parse(Page());
+    const page=atlas.Parse(Page());
     AssertEq(page.error,"");AssertEq(page.pages.Len(),2);Assert(page.pages.Get(1).pma);
     AssertEq(page.regions.Get(0).rotation,90);
     Assert(atlas.Parse(Page().Replace("wardrobe.png","../foreign.png")).error!="");
@@ -30,13 +30,13 @@ fn AtlasBoundsAndPaths(){
 }
 @Test
 fn IndependentPosesAndWardrobe(){
-    let a=spine.Parse(Sample().AsBytes(),"json",Page());
-    let b=spine.Parse(Sample().AsBytes(),"json",Page());
+    const a=spine.Parse(Sample().AsBytes(),"json",Page());
+    const b=spine.Parse(Sample().AsBytes(),"json",Page());
     if(!a.ok){Panic(a.error);}
     Assert(a.Play("walk.loop",true) && a.Update(30));
     Assert(Math.Abs(a.model.bones.Get(0).tx-5.0)<0.001);
     AssertEq(a.count,2);AssertEq(a.triangles,4);
-    let hat=a.surfaces.Get(0);
+    const hat=a.surfaces.Get(0);
     AssertEq(hat.page,0);Assert(Math.Abs(hat.xyuv.Get(2)-15.0/32.0)<0.0001);
     Assert(Math.Abs(hat.xyuv.Get(3)-10.0/32.0)<0.0001);
     Assert(a.Wear(["default","evening"]) && a.Update(0));AssertEq(a.surfaces.Get(0).page,1);
@@ -49,7 +49,7 @@ fn IndependentPosesAndWardrobe(){
 }
 @Test
 fn MouthFollowsVoiceAndReleases(){
-    let a=spine.Parse(Sample().AsBytes(),"json",Page());
+    const a=spine.Parse(Sample().AsBytes(),"json",Page());
     Assert(a.BindMouth("lips","shut","smile") && a.BindJaw("jaw",3.0));
     Assert(!a.PCM16("AA".AsBytes(),0,2,2) && !a.Voice(-0.2));
     Assert(a.PCM16("AAAA".AsBytes(),0,4,2) && a.Update(3));Assert(a.level>0.9);
@@ -64,20 +64,20 @@ fn CorruptFilesDoNotProduceAnActor(){
     Assert(!spine.Parse(Sample().Replace("cap","missing").AsBytes(),"json",Page()).ok);
     Assert(!spine.Parse(Sample().Replace("parent\":\"root","parent\":\"missing").AsBytes(),"json",Page()).ok);
     Assert(skel.Parse(Bytes.New(0)).error!="");
-    let broken=Bytes.New(18);for i in 8..13{broken[i]=255;}
+    const broken=Bytes.New(18);for i in 8..13{broken[i]=255;}
     Assert(skel.Parse(broken).error!="");
-    let header="12345678!4.2.22".AsBytes();header[8]=7;
+    const header="12345678!4.2.22".AsBytes();header[8]=7;
     for i in 0..header.Len(){Assert(skel.Parse(header.Slice(0,i)).error!="");}
 }
 @Test
 fn DrawOrderAndSparseDeform(){
-    let page="p.png\nsize:32,32\ncloth\nbounds:0,0,16,16\nbutton\nbounds:16,16,8,8";
-    let raw=r#"{"skeleton":{"spine":"4.2.22"},"bones":[{"name":"root"}],
+    const page="p.png\nsize:32,32\ncloth\nbounds:0,0,16,16\nbutton\nbounds:16,16,8,8";
+    const raw=r#"{"skeleton":{"spine":"4.2.22"},"bones":[{"name":"root"}],
     "slots":[{"name":"coat","bone":"root","attachment":"cloth"},{"name":"pin","bone":"root","attachment":"button"}],
     "skins":[{"name":"default","attachments":{"coat":{"cloth":{"type":"mesh","uvs":[0,0,1,0,1,1],"triangles":[0,1,2],"vertices":[1,1,12,1,12,10]}},"pin":{"button":{"width":8,"height":8}}}}],
     "animations":{"turn":{"attachments":{"default":{"coat":{"cloth":{"deform":[{"vertices":[0,0]},{"time":1,"vertices":[8,0]}]}}}},
     "drawOrder":[{"time":0.2,"offsets":[{"slot":"coat","offset":1}]}]}}}"#;
-    let a=spine.Parse(raw.AsBytes(),"json",page);
+    const a=spine.Parse(raw.AsBytes(),"json",page);
     if(!a.ok){Panic(a.error);}
     Assert(a.Play("turn",false) && a.Update(30));
     AssertEq(a.surfaces.Get(1).slot,0);Assert(Math.Abs(a.surfaces.Get(1).xyuv.Get(0)-5.0)<0.000001);
@@ -95,13 +95,13 @@ fn PhysicsRig()->string{
 }
 @Test
 fn PurePhysicsAndTracks(){
-    let a=spine.Parse(PhysicsRig().AsBytes(),"json",Page());let b=spine.Parse(PhysicsRig().AsBytes(),"json",Page());
+    const a=spine.Parse(PhysicsRig().AsBytes(),"json",Page());const b=spine.Parse(PhysicsRig().AsBytes(),"json",Page());
     Assert(a.ok && b.ok && a.physics && Json.Len(a.constraints)==1);
     Assert(a.Play("idle",true) && b.Play("idle",true));
     Assert(a.Update(30));for k in 0..30{Assert(b.Update(1));}
-    let tip=a.model.bones.Get(1);let other=b.model.bones.Get(1);
+    const tip=a.model.bones.Get(1);const other=b.model.bones.Get(1);
     Assert(tip.ty==other.ty && tip.c==other.c && Math.Abs(tip.ty-25.0)>0.1);
-    let y=tip.ty;Assert(a.Update(0) && tip.ty==y);
+    const y=tip.ty;Assert(a.Update(0) && tip.ty==y);
     Assert(a.Physics(false) && a.Update(0) && Math.Abs(tip.ty-25.0)<0.0001 && other.ty==y);
     Assert(b.Constraint(0,"wind",0.4) && !b.Constraint(0,"damping",1.5) && b.ReleaseConstraint(0,"wind"));
     Assert(b.PhysicsTranslate(0.5,1.0) && b.PhysicsRotate(0.0,0.0,10.0) && b.Update(1));
@@ -115,12 +115,12 @@ fn PurePhysicsAndTracks(){
 }
 @Test
 fn ClipCoverageAndEndSlot(){
-    let raw=r#"{"skeleton":{"spine":"4.2.22"},"bones":[{"name":"root"}],
+    const raw=r#"{"skeleton":{"spine":"4.2.22"},"bones":[{"name":"root"}],
     "slots":[{"name":"mask","bone":"root","attachment":"half"},{"name":"front","bone":"root","attachment":"lip"},{"name":"back","bone":"root","attachment":"lip"}],
     "skins":[{"name":"default","attachments":{"mask":{"half":{"type":"clipping","end":"front","vertexCount":4,"vertices":[-8,-8,-8,8,0,8,0,-8]}},
     "front":{"lip":{"width":8,"height":8}},"back":{"lip":{"width":8,"height":8}}}}]}"#;
-    let p=spine.Parse(raw.AsBytes(),"json",Page());Assert(p.ok && p.count==2);
-    let first=p.surfaces.Get(0);let second=p.surfaces.Get(1);
+    const p=spine.Parse(raw.AsBytes(),"json",Page());Assert(p.ok && p.count==2);
+    const first=p.surfaces.Get(0);const second=p.surfaces.Get(1);
     for i in 0..(first.xyuv.Len()/4){Assert(first.xyuv.Get(i*4)<=0.00001);}
     Assert(second.xyuv.Get(8)>3.99);
 }

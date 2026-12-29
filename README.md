@@ -38,17 +38,17 @@ JSON 用 `ParseJson(text, sheet)`。每个角色调用一次解析，分别持�
 
 ## 自测
 
-开发使用 Wang Release。默认使用同级 `../wang/target/release/wang`，也可用 `WANG_EXE` 明确指定绝对路径。运行以下命令时工作目录为本仓库。默认套件不下载任何内容。
+开发使用 Wang Release。默认使用 PATH 上的全局 Wang，也可用 `WANG_EXE` 明确指定绝对路径。运行以下命令时工作目录为本仓库。默认套件不下载任何内容。
 
 ```sh
-../wang/target/release/wang run tests/Verify.wang
-../wang/target/release/wang run examples/Live.wang
+wang run tests/Verify.wang
+wang run examples/Live.wang
 ```
 
 在 Apple Silicon Mac 上可选做 GPU 和官方逐帧对照。首次添加 `--fetch` 下载固定摘要的测试样本和参考库。后续可去掉该参数，使用本地缓存。仅运行 `--gpu` 不需要 JavaScriptCore 或参考库。
 
 ```sh
-../wang/target/release/wang run tests/Verify.wang -- --fetch --gpu --reference
+wang run tests/Verify.wang -- --fetch --gpu --reference
 ```
 
 - 默认检查所有权、14 个游戏层、7 个运行时和 4 个 GPU 数据测试，在 VM 和原生后端分别执行。

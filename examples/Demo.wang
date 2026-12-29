@@ -3,36 +3,36 @@
 
 import "../src/Spine.wang" as Spine;
 
-let RIG = r##"{
+const RIG = r##"{
   "skeleton": {"spine": "4.3.35"},
   "bones": [{"name": "root"}],
   "slots": [{"name": "body", "bone": "root", "attachment": "torso"}],
   "skins": [{"name": "default", "attachments": {"body": {"torso": {"type": "region", "path": "torso.png", "width": 10, "height": 8}}}}]
 }"##;
 
-let ATLAS = "kit.png\nsize: 64,64\nformat: RGBA8888\nfilter: Linear, Linear\nrepeat: none\ntorso.png\n  bounds: 0,0,10,8\n";
+const ATLAS = "kit.png\nsize: 64,64\nformat: RGBA8888\nfilter: Linear, Linear\nrepeat: none\ntorso.png\n  bounds: 0,0,10,8\n";
 
 fn main() -> int64 {
-    let asset = Spine.LoadAsset(RIG, ATLAS);
+    const asset = Spine.LoadAsset(RIG, ATLAS);
     if (!asset.ok) {
         Io.Println("load failed: " + asset.error);
         return 1;
     }
-    let report = Spine.Validate(asset.skel, asset.sheet);
+    const report = Spine.Validate(asset.skel, asset.sheet);
     Io.Println(Spine.ReportText(report));
 
-    let player = Spine.NewPlayer(asset.skel);
+    const player = Spine.NewPlayer(asset.skel);
     Spine.Sample(player);
-    let socket = Spine.CreateSocket(player, "root");
+    const socket = Spine.CreateSocket(player, "root");
     Io.Println("socket: " + ToString(socket.x) + "," + ToString(socket.y));
 
     if (!Spine.Collect(player, asset.sheet)) {
         Io.Println("collect failed: " + Spine.Batch(player).error);
         return 1;
     }
-    let batch = Spine.Batch(player);
+    const batch = Spine.Batch(player);
     Io.Println("quads: " + ToString(batch.items.Len()));
-    let preview = Spine.RenderPreview(player, asset.sheet, 64, 48);
+    const preview = Spine.RenderPreview(player, asset.sheet, 64, 48);
     Io.Println("preview hash: " + ToString(preview.hash) + " triangles: " + ToString(preview.triangles));
     return 0;
 }

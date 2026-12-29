@@ -11,22 +11,22 @@ pub class Bone {
     // result so a later ancestor update does not erase the first solve.
     chain:bool;propagate:bool;solved:bool;lx:float64;ly:float64;la:float64;lb:float64;lc:float64;ld:float64;
     fn Capture(parentBone:Bone){
-        let p=parentBone;let det=p.a*p.d-p.b*p.c;
+        const p=parentBone;const det=p.a*p.d-p.b*p.c;
         if(Math.Abs(det)<0.00000001){return;}
-        self.solved=true;let dx=self.tx-p.tx;let dy=self.ty-p.ty;
+        self.solved=true;const dx=self.tx-p.tx;const dy=self.ty-p.ty;
         self.lx=(dx*p.d-dy*p.b)/det;self.ly=(dy*p.a-dx*p.c)/det;
         self.la=(p.d*self.a-p.b*self.c)/det;self.lc=(p.a*self.c-p.c*self.a)/det;
         self.lb=(p.d*self.b-p.b*self.d)/det;self.ld=(p.a*self.d-p.c*self.b)/det;
     }
     fn Spin(rx:float64,ry:float64){
-        let xx=self.a;let xy=self.b;let ca=Math.Cos(rx);let sa=Math.Sin(rx);let cb=Math.Cos(ry);let sb=Math.Sin(ry);
+        const xx=self.a;const xy=self.b;const ca=Math.Cos(rx);const sa=Math.Sin(rx);const cb=Math.Cos(ry);const sb=Math.Sin(ry);
         self.a=xx*ca-self.c*sa;self.c=xx*sa+self.c*ca;
         self.b=xy*cb-self.d*sb;self.d=xy*sb+self.d*cb;
     }
     fn Stretch(factor:float64,mode:int32){
         self.a*=factor;self.c*=factor;
         if(mode==1){self.b*=factor;self.d*=factor;}
-        if(mode==2){let f=Math.Abs(factor);var r=4.0-3.67347*f;if(f>=0.7){r=1.0/f;}self.b*=r;self.d*=r;}
+        if(mode==2){const f=Math.Abs(factor);var r=4.0-3.67347*f;if(f>=0.7){r=1.0/f;}self.b*=r;self.d*=r;}
     }
     fn Reset(){self.solved=false;self.mode=self.inherit;self.px=self.x;self.py=self.y;self.r=self.rotation;self.ax=self.sx;self.ay=self.sy;self.kx=self.hx;self.ky=self.hy;}
 }
@@ -67,9 +67,9 @@ pub class Key {
         for i in 0..n{self.order.Push(-1);}
         var old:int32= -1;
         for k in 0..slots.Len(){
-            let slot=slots.Get(k);let offset=offsets.Get(k);
+            const slot=slots.Get(k);const offset=offsets.Get(k);
             if(slot<=old || slot>=n || offset>n || offset< -n){return false;}
-            let next=slot+offset;
+            const next=slot+offset;
             if(next<0 || next>=n || self.order.Get(next)!= -1){return false;}
             self.order.Set(next,slot);old=slot;
         }
@@ -115,7 +115,7 @@ pub class Spring{
     fn Clear(now:float64){self.last=now;self.fresh=true;self.residue=0.0;self.x.Clear();self.y.Clear();self.r.Clear();self.s.Clear();}
     fn Move(x:float64,y:float64){self.cx-=x;self.ux-=x;self.cy-=y;self.uy-=y;}
     fn Rotate(x:float64,y:float64,r:float64){
-        let u=self.cx-x;let v=self.cy-y;
+        const u=self.cx-x;const v=self.cy-y;
         self.Move(u*(Math.Cos(r)-1.0)-v*Math.Sin(r),u*Math.Sin(r)+v*(Math.Cos(r)-1.0));
     }
 }
@@ -136,19 +136,19 @@ pub class Constraint {
         self.x=self.offset.Get(1);self.y=self.offset.Get(2);self.turn=self.offset.Get(0);
     }
     fn Describe()->json{
-        let o=Json.Object();let params=Json.Object();
+        const o=Json.Object();const params=Json.Object();
         Json.Put(o,"name",Json.FromString(self.name));Json.Put(o,"order",Json.FromI64(self.order));
         Json.Put(o,"type",Json.FromString(["Ik","Transform","Path","Physics","Slider"].Get(self.kind)));
-        for i in 0..18{let key=Param(self.kind,i);if(key!=""){Json.Put(params,key,Json.FromF64(self.setup.Get(i)));}}
+        for i in 0..18{const key=Param(self.kind,i);if(key!=""){Json.Put(params,key,Json.FromF64(self.setup.Get(i)));}}
         Json.Put(o,"parameters",params);return o;
     }
     kind:int32;order:int32;target:int32;bones:List<int32>;mix:float64;mx:float64;my:float64;
     turn:float64;x:float64;y:float64;bend:float64;spacing:float64;
 }
 pub fn Rule(kind:int32,order:int32,target:int32)->Constraint{
-    let base:List<float64> = [1.0,1.0,1.0,1.0,1.0,1.0,0.0,0.0,0.0,1.0,100.0,1.0,1.0,0.0,0.0,1.0,0.0,0.0];
-    let current:List<float64> = List.New();for i in 0..18{current.Push(base.Get(i));}
-    let spring=new Spring{x:AxisNew(),y:AxisNew(),r:AxisNew(),s:AxisNew(),ux:0.0,uy:0.0,cx:0.0,cy:0.0,tx:0.0,ty:0.0,
+    const base:List<float64> = [1.0,1.0,1.0,1.0,1.0,1.0,0.0,0.0,0.0,1.0,100.0,1.0,1.0,0.0,0.0,1.0,0.0,0.0];
+    const current:List<float64> = List.New();for i in 0..18{current.Push(base.Get(i));}
+    const spring=new Spring{x:AxisNew(),y:AxisNew(),r:AxisNew(),s:AxisNew(),ux:0.0,uy:0.0,cx:0.0,cy:0.0,tx:0.0,ty:0.0,
         dt:1.0/60.0,limit:5000.0,residue:0.0,last:0.0,fresh:true};
     return new Constraint{slider: -1,animation:"",loop:false,driver: -1,origin:0.0,bias:0.0,slope:1.0,name:"",required:false,enabled:true,mode:0,positionMode:1,spacingMode:0,rotateMode:0,
         local:false,localTarget:false,additive:false,clamp:false,globals:0,setup:base,value:current,pins:Map.New(),
@@ -164,7 +164,7 @@ pub class Model {
         return -1;
     }
     fn Named(kind:int32,name:string)->int32{
-        for i in 0..self.rules.Len(){let r=self.rules.Get(i);if(r.name==name && (kind<0 || r.kind==kind)){return i;}}
+        for i in 0..self.rules.Len(){const r=self.rules.Get(i);if(r.name==name && (kind<0 || r.kind==kind)){return i;}}
         return -1;
     }
     error:string;warnings:List<string>;
@@ -178,7 +178,7 @@ pub class Model {
     fn Fail(message:string){if(self.error==""){self.error=message;}}
     fn Warn(message:string){if(!self.warnings.Contains(message)){self.warnings.Push(message);}}
     fn AddBone(name:string,parent:int32){
-        let bone=NewBone(name,parent);
+        const bone=NewBone(name,parent);
         if(bone.name=="" || self.boneIds.Has(bone.name) || bone.parent>=self.bones.Len() || bone.parent< -1 || self.bones.Len()>=2048){self.Fail("invalid bone "+bone.name);return;}
         self.boneIds.Set(bone.name,self.bones.Len());self.bones.Push(bone);
     }
@@ -192,10 +192,10 @@ pub class Model {
         self.skinIds.Set(name,self.skins.Len());self.skins.Push(new Skin{name:name,bones:List.New(),rules:List.New(),items:Map.New()});
     }
     fn Put(skin:int32,slot:int32,label:string,kind:int32){
-        let p=NewPiece(slot,label,kind);
+        const p=NewPiece(slot,label,kind);
         if(skin<0 || skin>=self.skins.Len() || p.slot<0 || p.slot>=self.slots.Len() || p.key=="" || self.pieces.Len()>=32768){self.Fail("invalid skin attachment");return;}
-        let items=self.skins.Get(skin).items;
-        let key=PieceKey(p.slot,p.key);
+        const items=self.skins.Get(skin).items;
+        const key=PieceKey(p.slot,p.key);
         if(items.Has(key)){self.Fail("duplicate attachment "+key);return;}
         items.Set(key,self.pieces.Len());p.source=self.pieces.Len();self.pieces.Push(p);
     }
@@ -208,7 +208,7 @@ pub class Model {
         if(self.error!=""){return;}
         if(self.bones.Len()==0 || self.slots.Len()==0 || self.skins.Len()==0 || self.pieces.Len()==0){self.Fail("empty skeleton");return;}
         for i in 0..self.pieces.Len(){
-            let p=self.pieces.Get(i);
+            const p=self.pieces.Get(i);
             if(p.kind==0 || p.kind==2 || p.kind==3){
                 if(p.amount>0){
                     self.sequences.Push(i);
@@ -216,7 +216,7 @@ pub class Model {
                     for j in 0..p.amount{
                         var suffix=ToString(p.first+j);
                         while(suffix.Len()<p.digits){suffix="0"+suffix;}
-                        let frame=sheet.Find(p.path+suffix);if(frame<0){self.Fail("missing sequence region "+p.path+suffix);return;}
+                        const frame=sheet.Find(p.path+suffix);if(frame<0){self.Fail("missing sequence region "+p.path+suffix);return;}
                         p.frames.Push(frame);
                     }
                     p.region=p.frames.Get(p.setupIndex);p.frame=p.setupIndex;
@@ -227,7 +227,7 @@ pub class Model {
             if(p.kind==0 && (!(p.w>0.0) || !(p.h>0.0))){self.Fail("empty region "+p.key);return;}
             if(p.kind==3){
                 if(p.ownerName!=""){p.skin=self.skinIds.GetOr(p.ownerName,-1);}
-                let base=self.Resolve(p.skin,p.parentSlot,p.parent);
+                const base=self.Resolve(p.skin,p.parentSlot,p.parent);
                 if(base<0 || self.pieces.Get(base).kind!=2){self.Fail("missing linked mesh "+p.parent);return;}
                 p.source=base;
             }
@@ -239,7 +239,7 @@ pub class Model {
                 // Artist-edited meshes can have small signed influences. Keep
                 // the original values but require a near-unit sum per point.
                 for k in 0..p.count{
-                    let weights=p.starts.Get(k+1)-p.starts.Get(k);
+                    const weights=p.starts.Get(k+1)-p.starts.Get(k);
                     if(weights>p.max_weights){p.max_weights=weights;}
                     var sum=0.0;
                     for j in p.starts.Get(k)..p.starts.Get(k+1){sum+=p.xyw.Get(3*j+2);}
@@ -248,19 +248,19 @@ pub class Model {
             }
         }
         for i in 0..self.clips.Len(){
-            let clip=self.clips.Get(i);
+            const clip=self.clips.Get(i);
             if(clip.name=="" || self.clipIds.Has(clip.name)){self.Fail("duplicate animation");return;}
             self.clipIds.Set(clip.name,i);
             for k in 0..clip.channels.Len(){
-                let ch=clip.channels.Get(k);
+                const ch=clip.channels.Get(k);
                 if(((ch.kind==15 || ch.kind==17 || ch.kind==19 || ch.kind==40) && ch.target>=self.slots.Len()) || (ch.kind>=20 && ch.kind<=34 && (ch.target>self.rules.Len() || ((ch.kind<25 || ch.kind>32) && ch.target==self.rules.Len()))) || (ch.kind==16 && ch.target>=self.pieces.Len()) ||
                     (ch.kind==18 && ch.target>=self.bones.Len()) || ch.target<0 || (ch.kind>=10 && ch.kind<12 && ch.target>=self.slots.Len()) || (ch.kind<10 && ch.target>=self.bones.Len()) ||
                     (ch.kind==12 && ch.target>=self.pieces.Len())){self.Fail("unknown animation target");return;}
                 var t= -1.0;
                 for j in 0..ch.keys.Len(){
-                    let key=ch.keys.Get(j);
+                    const key=ch.keys.Get(j);
                     if(ch.kind==12){
-                        let mesh=self.pieces.Get(self.pieces.Get(ch.target).source);
+                        const mesh=self.pieces.Get(self.pieces.Get(ch.target).source);
                         mesh.deformable=true;
                         if(key.offset<0 || key.offset+key.delta.Len()>mesh.ids.Len()*2){self.Fail("invalid deform span");return;}
                     }
@@ -271,9 +271,9 @@ pub class Model {
             }
         }
         for i in 0..self.rules.Len(){
-            let c=self.rules.Get(i);
+            const c=self.rules.Get(i);
             if((c.target<0 && c.kind!=4) || (c.kind!=2 && c.target>=self.bones.Len()) || (c.kind==2 && c.target>=self.slots.Len())){self.Fail("constraint target");return;}
-            for j in 0..c.bones.Len(){let n=c.bones.Get(j);if(n<0 || n>=self.bones.Len()){self.Fail("constraint bone");return;}}
+            for j in 0..c.bones.Len(){const n=c.bones.Get(j);if(n<0 || n>=self.bones.Len()){self.Fail("constraint bone");return;}}
             if(c.kind==3 && (c.setup.Get(11)<0.0 || c.spring.dt<=0.0 || c.spring.limit<0.0)){self.Fail("invalid physics parameters");return;}
             if(c.kind==4){
                 self.hasSlider=true;

@@ -38,32 +38,32 @@ return function(cmd,raw,text){
 }
 fn F(p:ptr,i:int32)->float64{return Math.Float32FromBits(Ptr.LoadI32(Ptr.Add(p,i*4)) as uint32);}
 fn Single(ver:string,f:string,clip:string,kind:string,frames:int32,trace:string){
-    let key=f.Split("/");let asset=key.Get(0);let dir=ver.Substr(0,3)+"/"+asset+"/";
+    const key=f.Split("/");const asset=key.Get(0);const dir=ver.Substr(0,3)+"/"+asset+"/";
     var base=dir+asset+"-pro.";if(f=="cloud-pot"){base=dir+f+".";}if(key.Len()==2){base=dir+key.Get(1)+".";}
-    let raw=Sys.FsReadByteBuf(base+kind);let txt=Sys.FsReadByteBuf(dir+asset+".atlas").AsString();
-    let p=be.Parse(raw,kind,txt);
+    const raw=Sys.FsReadByteBuf(base+kind);const txt=Sys.FsReadByteBuf(dir+asset+".atlas").AsString();
+    const p=be.Parse(raw,kind,txt);
     if(!p.ok){Panic(p.error);}
-    let ctx=ref.Empty();
+    const ctx=ref.Empty();
     ctx.Start(Sys.FsReadByteBuf(ver+"/package/dist/iife/spine-core.min.js").AsString(),Ref(),raw,kind,txt);
     if(ctx.error!=""){Panic(ctx.error);}
-    let skin=p.model.skins.Get(p.layers.Get(0)).name;
+    const skin=p.model.skins.Get(p.layers.Get(0)).name;
     Assert(p.Play(clip,true));p.ResetPhysics();
-    let model=p.model;
+    const model=p.model;
     var samples:int64=0;var err=0.0;var mat=0.0;var bad=0;var nbad=0;var label="";var first="";
-    var steps=frames;let length=p.model.clips.Get(p.current).duration;
+    var steps=frames;const length=p.model.clips.Get(p.current).duration;
     if(steps<=0){steps=(length*60.0) as int32+3;if(steps<61){steps=61;}}
     for t in 0..steps{
         var msg="[]";var dt:int64=1;
         if(t==0){dt=0;msg="["+ref.Quote(skin)+","+ref.Quote(clip)+"]";}
         if(t==24 && trace=="fade"){msg="[\"fade\"]";Assert(p.Mix("run","idle",0.35) && p.Play("idle",true));}
         if(!p.Update(dt)){Panic(p.error);}
-        let ptr1=ctx.Frame(msg);if(Ptr.IsNull(ptr1)){Panic(ctx.error);}
+        const ptr1=ctx.Frame(msg);if(Ptr.IsNull(ptr1)){Panic(ctx.error);}
         Assert(ctx.size==model.bones.Len()*6);
         for i in 0..model.bones.Len(){
-            let b=model.bones.Get(i);if(!b.enabled){continue;}
-            samples+=6;let values=[b.tx,b.ty,b.a,b.b,b.c,b.d];
+            const b=model.bones.Get(i);if(!b.enabled){continue;}
+            samples+=6;const values=[b.tx,b.ty,b.a,b.b,b.c,b.d];
             for k in 0..6{
-                let e=F(ptr1,i*6+k);let v=values.Get(k);let diff=Math.Abs(e-v);Assert(diff>=0.0);
+                const e=F(ptr1,i*6+k);const v=values.Get(k);const diff=Math.Abs(e-v);Assert(diff>=0.0);
                 if(k<2 && diff>err){err=diff;label=ToString(t)+"/"+b.name+"/"+ToString(k);}
                 if(k>1 && diff>mat){mat=diff;}
                 if((k<2 && diff>0.005) || (k>1 && diff>0.0001)){
@@ -80,20 +80,20 @@ fn Single(ver:string,f:string,clip:string,kind:string,frames:int32,trace:string)
     ctx.Close();p.Close();Assert(bad==0);
 }
 fn main(){
-    let args=Os.Args();
+    const args=Os.Args();
     if(args.Len()>=5){Single(args.Get(0),args.Get(1),args.Get(2),args.Get(3),61,args.Get(4));return;}
     for v in ["4.2.121","4.3.17","4.1.56"]{
         if(v!="4.1.56"){Single(v,"spineboy","run","json",75,"fade");}
         for f in ["snowglobe","celestial-circus","cloud-pot","owl","stretchyman","tank","spineboy","vine","mix-and-match",
                   "7-anticipation/sack-pro","8-follow-through/8-follow-through-pro-ball","8-follow-through/8-follow-through-pro-pendulum","alien/alien-pro","chibi-stickers/chibi-stickers","coin/coin-pro","diamond/diamond-pro","goblins/goblins-pro","hero/hero-pro","powerup/powerup-pro","raptor/raptor-pro" ]{
             if(v=="4.1.56" && f!="mix-and-match"){continue;}
-            let key=f.Split("/");if(key.Len()==2 && v!="4.3.17"){continue;}
-            let asset=key.Get(0);let dir=v.Substr(0,3)+"/"+asset+"/";
+            const key=f.Split("/");if(key.Len()==2 && v!="4.3.17"){continue;}
+            const asset=key.Get(0);const dir=v.Substr(0,3)+"/"+asset+"/";
             var base=dir+asset+"-pro.";if(f=="cloud-pot"){base=dir+f+".";}if(key.Len()==2){base=dir+key.Get(1)+".";}
-            let holder=be.Parse(Sys.FsReadByteBuf(base+"json"),"json",Sys.FsReadByteBuf(dir+asset+".atlas").AsString());
+            const holder=be.Parse(Sys.FsReadByteBuf(base+"json"),"json",Sys.FsReadByteBuf(dir+asset+".atlas").AsString());
             Assert(holder.ok && holder.model.clips.Len()>0 && holder.model.warnings.Len()==0);
             for k in 0..holder.model.clips.Len(){
-                let name=holder.model.clips.Get(k).name;
+                const name=holder.model.clips.Get(k).name;
                 Single(v,f,name,"json",0,"");Single(v,f,name,"skel",0,"");
             }
             holder.Close();

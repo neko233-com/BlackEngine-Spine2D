@@ -5,14 +5,14 @@ import os;
 fn Need(ok:bool,why:string){if(!ok){Io.Println(why);os.exit(1);}}
 fn Ok(r:json)->bool{return Json.AsBool(Json.Get(r,"ok"));}
 fn File(path:string)->bool{
-    let st=Sys.FsStat(path,false);return Ok(st) && Json.AsBool(Json.Get(st,"value.is_file")) && !Json.AsBool(Json.Get(st,"value.is_symlink"));
+    const st=Sys.FsStat(path,false);return Ok(st) && Json.AsBool(Json.Get(st,"value.is_file")) && !Json.AsBool(Json.Get(st,"value.is_symlink"));
 }
 fn Dir(path:string){
     if(!Ok(Sys.FsStat(path,false))){Need(Ok(Sys.FsMkdirAll(path)),"mkdir "+path);}
-    let st=Sys.FsStat(path,false);Need(Json.AsBool(Json.Get(st,"value.is_dir")) && !Json.AsBool(Json.Get(st,"value.is_symlink")),"unsafe directory "+path);
+    const st=Sys.FsStat(path,false);Need(Json.AsBool(Json.Get(st,"value.is_dir")) && !Json.AsBool(Json.Get(st,"value.is_symlink")),"unsafe directory "+path);
 }
 fn Command(exe:string,args:List<string>,cwd:string)->string{
-    let r=Sys.Exec(exe,args,cwd);
+    const r=Sys.Exec(exe,args,cwd);
     if(Json.Type(Json.Get(r,"code"))!="int" || Json.AsI64(Json.Get(r,"code"))!=0){
         Io.Println(Json.Stringify(r));os.exit(1);
     }
@@ -21,10 +21,17 @@ fn Command(exe:string,args:List<string>,cwd:string)->string{
 fn Compiler()->string{
     var exe=os.env("WANG_EXE");
     if(exe==""){
-        let dir=os.cwd().Replace("\\","/");var end:int32=0;
-        for i in 0..dir.Len(){if(dir.Substr(i as int32,1)=="/"){end=i as int32;}}
-        exe=dir.Substr(0,end)+"/wang/target/release/wang";
-        if(os.platform()=="windows"){exe+=".exe";}
+        const windows=os.platform()=="windows";
+        var sep=":";var binary="wang";
+        if(windows){sep=";";binary="wang.exe";}
+        const dirs=os.env("PATH").Split(sep);
+        for path in dirs {
+            if(path==""){continue;}
+            const candidate=path.Replace("\\","/")+"/"+binary;
+            if((candidate.StartsWith("/") || (windows && candidate.Len()>3 && candidate.Substr(1,1)==":")) && Ok(Sys.FsStat(candidate,true))){
+                exe=candidate;break;
+            }
+        }
     }
     Need(exe.StartsWith("/") || (os.platform()=="windows" && exe.Len()>3 && exe.Substr(1,1)==":"),"Set WANG_EXE to an absolute path");
     Io.Println(Command(exe,["--version"],os.cwd()));
@@ -36,7 +43,7 @@ fn Digest(path:string)->string{
 }
 fn Input(url:string,path:string,hash:string,fetch:bool){
     if(!File(path) && fetch){
-        let tmp=path+".download";
+        const tmp=path+".download";
         Need(!Ok(Sys.FsStat(tmp,false)) && !Ok(Sys.FsStat(path,false)),"Unexpected fixture destination "+path);
         Command("/usr/bin/curl",["--proto","=https","--fail","--silent","--show-error","--retry","2","--max-time","90","-o",tmp,url],os.cwd());
         Need(Digest(tmp)==hash,"Unexpected download "+url);
@@ -46,28 +53,28 @@ fn Input(url:string,path:string,hash:string,fetch:bool){
 }
 fn Prepare(fetch:bool,reference:bool){
     Dir("build");Dir("build/reference");
-    let base="build/reference/";
+    const base="build/reference/";
     for row in Sys.FsReadByteBuf("tests/reference/models.lock").AsString().Split("\n"){
         if(row.Trim()==""){continue;}
-        let entry=row.Trim().Split(" ");let file=entry.Get(1);let parts=file.Split("/");
+        const entry=row.Trim().Split(" ");const file=entry.Get(1);const parts=file.Split("/");
         Need(parts.Len()==3 && !file.Contains("..") && !file.Contains("\\") && !file.Contains(":"),"Invalid fixture path");
-        let v=parts.Get(0);if(!reference && v!="4.3"){continue;}
+        const v=parts.Get(0);if(!reference && v!="4.3"){continue;}
         var revision="a58210a5f2e4230ddf3a4286b3161d23ba773af0";
         if(v=="4.1"){revision="77a5db0ec6d16331f5efbaa7662bba9355bd3424";}
         if(v=="4.2"){revision="0cc0803ea7003a51a1939b87262c8bedb4986494";}
         Dir(base+v);Dir(base+v+"/"+parts.Get(1));
-        let url="https://raw.githubusercontent.com/EsotericSoftware/spine-runtimes/"+revision+"/examples/"+parts.Get(1)+"/export/"+parts.Get(2);
+        const url="https://raw.githubusercontent.com/EsotericSoftware/spine-runtimes/"+revision+"/examples/"+parts.Get(1)+"/export/"+parts.Get(2);
         Input(url,base+file,entry.Get(0),fetch);
     }
     if(!reference){return;}
     for row in Sys.FsReadByteBuf("tests/reference/runtimes.lock").AsString().Split("\n"){
         if(row.Trim()==""){continue;}
-        let parts=row.Trim().Split(" ");let version=parts.Get(0);
+        const parts=row.Trim().Split(" ");const version=parts.Get(0);
         Need(parts.Len()==4 && ["4.1.56","4.2.121","4.3.17"].Contains(version),"Invalid reference version");
-        let dir=base+version;Dir(dir);
-        let script="package/dist/iife/spine-core.min.js";let license="package/LICENSE";
+        const dir=base+version;Dir(dir);
+        const script="package/dist/iife/spine-core.min.js";const license="package/LICENSE";
         if(!File(dir+"/"+script) && fetch){
-            let archive="spine-core-"+version+".tgz";
+            const archive="spine-core-"+version+".tgz";
             Input("https://registry.npmjs.org/@esotericsoftware/spine-core/-/"+archive,dir+"/"+archive,parts.Get(1),true);
             Need(!Ok(Sys.FsStat(dir+"/package",false)),"Existing package directory");
             Command("/usr/bin/tar",["-xzf",archive,script,license],dir);
@@ -76,10 +83,10 @@ fn Prepare(fetch:bool,reference:bool){
     }
 }
 fn Oracle(w:string,name:string){
-    let entry="tests/reference/"+name+".wang";let dir="build/"+name;
+    const entry="tests/reference/"+name+".wang";const dir="build/"+name;
     Command(w,["check",entry,"--ownership"],os.cwd());
     Command(w,["build-bin",entry,"--backend","native","--no-plugins","-o",dir],os.cwd());
-    let report=Command(os.cwd()+"/"+dir+"/BlackEngine-Spine2D",[],"build/reference");
+    const report=Command(os.cwd()+"/"+dir+"/BlackEngine-Spine2D",[],"build/reference");
     Need(Ok(Sys.FsWriteTextAtomic("build/"+name+".log",report)),"Cannot save report");
     if(name=="Compare"){
         var n:int64=0;var samples:int64=0;var frames:int64=0;
@@ -107,12 +114,12 @@ fn main(){
         else{Panic("expected --gpu, --reference or --fetch");}
     }
     Need(!fetch || gpu || reference,"Choose --gpu or --reference with --fetch");
-    let w=Compiler();
+    const w=Compiler();
     Command(w,["check","src/Spine.wang","--ownership"],os.cwd());
     for suite in ["Spine","Runtime","Gpu"]{
-        let test="tests/"+suite+".test.wang";
+        const test="tests/"+suite+".test.wang";
         for backend in ["vm","native"]{
-            let args:List<string> = ["test",test,"--strict","--quiet","-j","1"];
+            const args:List<string> = ["test",test,"--strict","--quiet","-j","1"];
             if(backend=="native"){args.Push("--native");}
             Io.Println(suite+" "+backend+" "+Command(w,args,os.cwd()));
         }

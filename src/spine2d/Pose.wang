@@ -9,20 +9,20 @@ fn Length(x:float64,y:float64)->float64{return Math.Sqrt(x*x+y*y);}
 fn F(x:float64)->float64{return Math.Float32FromBits(Math.Float32ToBits(x as float32)) as float64;}
 fn Clamp(x:float64,lo:float64,hi:float64)->float64{if(x<lo){return lo;}if(x>hi){return hi;}return x;}
 fn Cubic(a:float64,b:float64,c:float64,d:float64,x:float64)->float64{
-    let t=1.0-x;return t*t*t*a+3.0*t*t*x*b+3.0*t*x*x*c+x*x*x*d;
+    const t=1.0-x;return t*t*t*a+3.0*t*t*x*b+3.0*t*x*x*c+x*x*x*d;
 }
 fn Interpolate(a:data.Key,b:data.Key,t:float64,start:float64,stop:float64,off:int32)->float64{
     if(a.step || t<=a.t){return start;}
     if(t>=b.t || b.t<=a.t){return stop;}
     if(a.curve.Len()<off+4){return start+(stop-start)*(t-a.t)/(b.t-a.t);}
-    let u=a.curve.Get(off);let v=a.curve.Get(off+2);
-    let y1=a.curve.Get(off+1);let y2=a.curve.Get(off+3);
+    const u=a.curve.Get(off);const v=a.curve.Get(off+2);
+    const y1=a.curve.Get(off+1);const y2=a.curve.Get(off+3);
     var x=a.t;var y=start;
     // The file format's cubic is sampled at tenths and interpolated
     // linearly between stored Float32 knots.
     for i in 1..10{
-        let f=(i as float64)*0.1;
-        let nx=F(Cubic(a.t,u,v,b.t,f));let ny=F(Cubic(start,y1,y2,stop,f));
+        const f=(i as float64)*0.1;
+        const nx=F(Cubic(a.t,u,v,b.t,f));const ny=F(Cubic(start,y1,y2,stop,f));
         if(t<=nx && nx>x){return y+(ny-y)*(t-x)/(nx-x);}
         x=nx;y=ny;
     }
@@ -45,19 +45,19 @@ pub class Solver{
         for i in 0..self.deformed.Len(){self.m.pieces.Get(self.deformed.Get(i)).active=false;}
         for i in 0..self.m.rules.Len(){self.m.rules.Get(i).Reset();}
         for j in 0..self.m.sequences.Len(){
-            let piece=self.m.pieces.Get(self.m.sequences.Get(j));piece.frame=piece.setupIndex;piece.region=piece.frames.Get(piece.frame);
+            const piece=self.m.pieces.Get(self.m.sequences.Get(j));piece.frame=piece.setupIndex;piece.region=piece.frames.Get(piece.frame);
         }
         self.deformed.Clear();self.order.Clear();
         for i in 0..self.m.bones.Len(){self.m.bones.Get(i).Reset();}
         for i in 0..self.m.slots.Len(){
-            let s=self.m.slots.Get(i);s.value=s.setup;s.alpha=1.0;s.light=s.color;s.shade=s.dark;
+            const s=self.m.slots.Get(i);s.value=s.setup;s.alpha=1.0;s.light=s.color;s.shade=s.dark;
         }
     }
     fn Deform(clip:int32,channel:int32,index:int32,t:float64,weight:float64){
-        let ch=self.m.clips.Get(clip).channels.Get(channel);
-        let source=self.m.pieces.Get(ch.target).source;
-        let mesh=self.m.pieces.Get(source);
-        let a=ch.keys.Get(index);let size=mesh.ids.Len()*2;
+        const ch=self.m.clips.Get(clip).channels.Get(channel);
+        const source=self.m.pieces.Get(ch.target).source;
+        const mesh=self.m.pieces.Get(source);
+        const a=ch.keys.Get(index);const size=mesh.ids.Len()*2;
         if(!mesh.active){
             mesh.active=true;self.deformed.Push(source);
             while(mesh.deform.Len()<size){mesh.deform.Push(0.0);}
@@ -69,22 +69,22 @@ pub class Solver{
             var x=0.0;var y=0.0;
             if(i>=a.offset && i-a.offset<a.delta.Len()){x=a.delta.Get(i-a.offset);}
             if(i>=b.offset && i-b.offset<b.delta.Len()){y=b.delta.Get(i-b.offset);}
-            let prior=mesh.deform.Get(i);mesh.deform.Set(i,prior+(x+(y-x)*f-prior)*weight);
+            const prior=mesh.deform.Get(i);mesh.deform.Set(i,prior+(x+(y-x)*f-prior)*weight);
         }
     }
     fn Controls(clip:int32,channel:int32,pos:int32,t:float64,weight:float64){
-        let ch=self.m.clips.Get(clip).channels.Get(channel);let k=ch.kind;
-        let a=ch.keys.Get(pos);var b=ch.keys.Get(pos);if(pos+1<ch.keys.Len()){b=ch.keys.Get(pos+1);}
-        let global=ch.target==self.m.rules.Len();
+        const ch=self.m.clips.Get(clip).channels.Get(channel);const k=ch.kind;
+        const a=ch.keys.Get(pos);var b=ch.keys.Get(pos);if(pos+1<ch.keys.Len()){b=ch.keys.Get(pos+1);}
+        const global=ch.target==self.m.rules.Len();
         var first=ch.target;var last=first+1;if(global){first=0;last=self.m.rules.Len();}
         for id in first..last{
-            let c=self.m.rules.Get(id);if(!c.enabled){continue;}
+            const c=self.m.rules.Get(id);if(!c.enabled){continue;}
             if(global){
                 if(c.kind!=3){continue;}
                 if(k!=32 && c.globals/[1,2,4,8,16,32,64].Get(k-25)%2==0){continue;}
             }
             if(k==32){
-                let dt=self.clock-self.previous;
+                const dt=self.clock-self.previous;
                 if(self.advance && t-a.t<dt && t>=a.t){c.spring.Clear(self.clock);}
                 continue;
             }
@@ -98,24 +98,24 @@ pub class Solver{
                 if(field<15 && j<b.delta.Len()){x=Interpolate(a,b,t,x,b.delta.Get(j),j*4);}
                 if(k==28 && x!=0.0){x=1.0/x;}
                 if(field>=15){if(weight>=0.5){c.value.Set(field,x);}}
-                else{let base=c.value.Get(field);c.value.Set(field,base+(x-base)*weight);}
+                else{const base=c.value.Get(field);c.value.Set(field,base+(x-base)*weight);}
             }
         }
     }
     fn Sample(id:int32,time:float64,loop:bool,alpha:float64){
         if(id<0 || alpha<=0.0){return;}
-        let clip=self.m.clips.Get(id);
+        const clip=self.m.clips.Get(id);
         var t=time;
         if(loop && clip.duration>0.0){t-=Math.Floor(t/clip.duration)*clip.duration;}
         for i in 0..clip.channels.Len(){
-            let ch=clip.channels.Get(i);let keys=ch.keys;var weight=alpha;
+            const ch=clip.channels.Get(i);const keys=ch.keys;var weight=alpha;
             if(self.incoming>=0){
                 // Crossfade a property exactly once. Only properties missing
                 // on the destination track fade back to their setup value.
-                let next=self.m.clips.Get(self.incoming).channels;
+                const next=self.m.clips.Get(self.incoming).channels;
                 var shared=false;
                 for j in 0..next.Len(){
-                    let target=next.Get(j);
+                    const target=next.Get(j);
                     if(ch.target==target.target && ch.kind==target.kind){shared=true;break;}
                 }
                 if(!shared){weight*=1.0-self.fade;}
@@ -123,7 +123,7 @@ pub class Solver{
             }
             var lo:int32=0;var hi=keys.Len();
             while(lo<hi){
-                let mid=lo+(hi-lo)/2;
+                const mid=lo+(hi-lo)/2;
                 if(keys.Get(mid).t<=t){lo=mid+1;}else{hi=mid;}
             }
             // A reset at the clip end is crossed on the wrapping tick,
@@ -135,7 +135,7 @@ pub class Solver{
                 }
             }
             if(lo==0){continue;}
-            let a=keys.Get(lo-1);
+            const a=keys.Get(lo-1);
             if(ch.kind>=20 && ch.kind<=34){self.Controls(id,i,lo-1,t,weight);continue;}
             if(ch.kind==41){
                 if(weight<0.5){continue;}
@@ -149,8 +149,8 @@ pub class Solver{
             if(ch.kind==14){continue;}
             if(ch.kind==18){self.m.bones.Get(ch.target).mode=a.offset;continue;}
             if(ch.kind==16){
-                let piece=self.m.pieces.Get(ch.target);let n=piece.frames.Len();if(n<=0){continue;}
-                var index=a.x as int32;let mode=a.offset;
+                const piece=self.m.pieces.Get(ch.target);const n=piece.frames.Len();if(n<=0){continue;}
+                var index=a.x as int32;const mode=a.offset;
                 if(mode!=0 && a.y>0.0){index+=Math.Floor((t-a.t)/a.y+0.00001) as int32;}
                 if(mode==1 || mode==4){if(index>=n){index=n-1;}}
                 if(mode==2 || mode==5){index%=n;}
@@ -163,10 +163,10 @@ pub class Solver{
             }
             if(ch.kind==15 || ch.kind==17 || ch.kind==19 || ch.kind==40){
                 var next=keys.Get(lo-1);if(lo<keys.Len()){next=keys.Get(lo);}
-                let slot=self.m.slots.Get(ch.target);var light:int64=0;var dark:int64=0;
+                const slot=self.m.slots.Get(ch.target);var light:int64=0;var dark:int64=0;
                 for j in 0..a.delta.Len(){
-                    let x=Interpolate(a,next,t,a.delta.Get(j),next.delta.Get(j),j*4);
-                    let v=Math.Floor(Clamp(x,0.0,1.0)*255.0+0.5) as int64;
+                    const x=Interpolate(a,next,t,a.delta.Get(j),next.delta.Get(j),j*4);
+                    const v=Math.Floor(Clamp(x,0.0,1.0)*255.0+0.5) as int64;
                     if(j<3 || (j==3 && (ch.kind==15 || ch.kind==19))){light=light*256+v;}else{dark=dark*256+v;}
                 }
                 if(ch.kind==17 || ch.kind==40){light=light*256+slot.light%256;}
@@ -181,11 +181,11 @@ pub class Solver{
             if(ch.kind==10){if(weight>=0.5){self.m.slots.Get(ch.target).value=a.name;}continue;}
             var x=a.x;var y=a.y;
             if(lo<keys.Len()){
-                let b=keys.Get(lo);x=Between(a,b,t,0);
+                const b=keys.Get(lo);x=Between(a,b,t,0);
                 if(ch.kind==1 || ch.kind==4 || ch.kind==7){y=Between(a,b,t,1);}
             }
-            if(ch.kind==11){let slot=self.m.slots.Get(ch.target);slot.alpha=Clamp(x,0.0,1.0);slot.light=slot.light/256*256+255;continue;}
-            let bone=self.m.bones.Get(ch.target);let k=ch.kind;
+            if(ch.kind==11){const slot=self.m.slots.Get(ch.target);slot.alpha=Clamp(x,0.0,1.0);slot.light=slot.light/256*256+255;continue;}
+            const bone=self.m.bones.Get(ch.target);const k=ch.kind;
             if(self.additive){
                 if(k==0){bone.r+=x*weight;}
                 if(k==1 || k==2){bone.px+=x*weight;}if(k==3 || k==6 || k==9){y=x;}
@@ -197,11 +197,11 @@ pub class Solver{
                 continue;
             }
             if(k==0){
-                let delta=bone.rotation+x-bone.r;
+                const delta=bone.rotation+x-bone.r;
                 if(weight<1.0 && self.lane>=0 && self.incoming<0){
-                    let record=self.rotation.Get(self.lane);var turn=Degrees(delta);
+                    const record=self.rotation.Get(self.lane);var turn=Degrees(delta);
                     if(record.Has(ch.target)){
-                        let prior=record.Get(ch.target);turn=prior+Degrees(turn-prior);
+                        const prior=record.Get(ch.target);turn=prior+Degrees(turn-prior);
                     }
                     record.Set(ch.target,turn);bone.r+=turn*weight;
                 }else{bone.r+=delta*weight;}
@@ -218,37 +218,37 @@ pub class Solver{
     // Fixed-rate damped springs in the rig's world axes. Each constraint
     // keeps its own sample interval and residual, including low-FPS exports.
     fn Simulate(index:int32){
-        let c=self.m.rules.Get(index);let spring=c.spring;let o=c.offset;let v=c.value;
-        let bone=self.m.bones.Get(c.target);let amount=v.Get(0);
+        const c=self.m.rules.Get(index);const spring=c.spring;const o=c.offset;const v=c.value;
+        const bone=self.m.bones.Get(c.target);const amount=v.Get(0);
         if(!self.physics || amount==0.0 || !bone.enabled){return;}
-        let translateX=o.Get(1)>0.0;let translateY=o.Get(2)>0.0;
-        let rotate=o.Get(0)>0.0 || o.Get(5)>0.0;let stretch=o.Get(3)>0.0;
-        let modern=self.m.modern;let step=spring.dt;
+        const translateX=o.Get(1)>0.0;const translateY=o.Get(2)>0.0;
+        const rotate=o.Get(0)>0.0 || o.Get(5)>0.0;const stretch=o.Get(3)>0.0;
+        const modern=self.m.modern;const step=spring.dt;
         var blend=0.0;if(modern){blend=Clamp(1.0-spring.residue/step,0.0,1.0);}
-        let prior=blend;
-        let fresh=spring.fresh;
-        let advance=self.advance || fresh;
+        const prior=blend;
+        const fresh=spring.fresh;
+        const advance=self.advance || fresh;
         var count:int32=0;var bound=0.0;
         if(advance){
             if(fresh){
                 spring.residue+=self.clock-spring.last;
                 spring.ux=bone.tx;spring.uy=bone.ty;spring.fresh=false;
             }else{
-                let elapsed=self.clock-spring.last;bound=spring.limit*elapsed;
+                const elapsed=self.clock-spring.last;bound=spring.limit*elapsed;
                 spring.residue+=elapsed;
                 while(spring.residue>=step && count<2048){spring.residue-=step;count+=1;}
                 if(modern){blend=Clamp(1.0-spring.residue/step,0.0,1.0);}
             }
             spring.last=self.clock;
         }
-        let massStep=step*v.Get(12);let inertia=v.Get(9);let stiffness=v.Get(10);
+        const massStep=step*v.Get(12);const inertia=v.Get(9);const stiffness=v.Get(10);
         var decay=1.0;if(count>0){decay=Math.Pow(v.Get(11),60.0*step);}
-        let wind=v.Get(13);let gravity=v.Get(14);
-        let unit=self.m.unit;let len=bone.length;
+        const wind=v.Get(13);const gravity=v.Get(14);
+        const unit=self.m.unit;const len=bone.length;
         if(advance && !fresh && (translateX || translateY)){
             if(translateX){spring.x.offset+=Clamp(inertia*(spring.ux-bone.tx),-bound,bound);spring.ux=bone.tx;}
             if(translateY){spring.y.offset+=Clamp(inertia*(spring.uy-bone.ty),-bound,bound);spring.uy=bone.ty;}
-            let oldX=spring.x.offset;let oldY=spring.y.offset;
+            const oldX=spring.x.offset;const oldY=spring.y.offset;
             for k in 0..count{
                 if(translateX){spring.x.Step(wind*unit,stiffness,massStep,step,decay);}
                 if(translateY){spring.y.Step(-gravity*unit,stiffness,massStep,step,decay);}
@@ -258,11 +258,11 @@ pub class Solver{
         if(translateX){bone.tx+=spring.x.At(blend)*amount*o.Get(1);}
         if(translateY){bone.ty+=spring.y.At(blend)*amount*o.Get(2);}
         if(advance && !fresh && (rotate || stretch)){
-            let dx=Clamp(spring.cx-bone.tx,-bound,bound);let dy=Clamp(spring.cy-bone.ty,-bound,bound);
-            let axis=Math.Atan2(bone.c,bone.a);let torque=(o.Get(0)+o.Get(5))*amount;
+            const dx=Clamp(spring.cx-bone.tx,-bound,bound);const dy=Clamp(spring.cy-bone.ty,-bound,bound);
+            const axis=Math.Atan2(bone.c,bone.a);const torque=(o.Get(0)+o.Get(5))*amount;
             var r=axis;
             if(rotate){
-                let pull=Math.Atan2(spring.ty+dy,spring.tx+dx)-axis-spring.r.At(prior)*torque;
+                const pull=Math.Atan2(spring.ty+dy,spring.tx+dx)-axis-spring.r.At(prior)*torque;
                 spring.r.offset+=Wrap(pull)*inertia;r+=spring.r.At(prior)*torque;
             }
             var co=Math.Cos(r);var si=Math.Sin(r);
@@ -271,7 +271,7 @@ pub class Solver{
                 if(!rotate){distance-=spring.s.lag*prior;}
                 if(distance>0.0){spring.s.offset+=(dx*co+dy*si)*inertia/distance;}
             }
-            let oldR=spring.r.offset;let oldS=spring.s.offset;
+            const oldR=spring.r.offset;const oldS=spring.s.offset;
             for k in 0..count{
                 if(stretch){spring.s.Step(wind*co-gravity*si,stiffness,massStep,step,decay);}
                 if(rotate){
@@ -283,20 +283,20 @@ pub class Solver{
         }
         if(advance){spring.cx=bone.tx;spring.cy=bone.ty;}
         if(rotate){
-            let angle=spring.r.At(blend)*amount;bone.Spin(angle*(o.Get(0)+o.Get(5)),angle*o.Get(0));
+            const angle=spring.r.At(blend)*amount;bone.Spin(angle*(o.Get(0)+o.Get(5)),angle*o.Get(0));
         }
         if(stretch){bone.Stretch(1.0+spring.s.At(blend)*amount*o.Get(3),c.mode);}
         if(advance){spring.tx=len*bone.a;spring.ty=len*bone.c;}
         self.Children(c.target);
     }
     fn Matrix(i:int32){
-        let b=self.m.bones.Get(i);
-        let x=Rad(b.r+b.kx);let y=Rad(b.r+b.ky+90.0);
-        let a=Math.Cos(x)*b.ax;let c=Math.Sin(x)*b.ax;
-        let d=Math.Sin(y)*b.ay;let h=Math.Cos(y)*b.ay;
+        const b=self.m.bones.Get(i);
+        const x=Rad(b.r+b.kx);const y=Rad(b.r+b.ky+90.0);
+        const a=Math.Cos(x)*b.ax;const c=Math.Sin(x)*b.ax;
+        const d=Math.Sin(y)*b.ay;const h=Math.Cos(y)*b.ay;
         b.a=a;b.c=c;b.b=h;b.d=d;
         if(b.parent<0){b.tx=b.px;b.ty=b.py;return;}
-        let p=self.m.bones.Get(b.parent);
+        const p=self.m.bones.Get(b.parent);
         if(b.solved && b.mode==0){
             b.tx=p.tx+p.a*b.lx+p.b*b.ly;b.ty=p.ty+p.c*b.lx+p.d*b.ly;
             b.a=p.a*b.la+p.b*b.lc;b.b=p.a*b.lb+p.b*b.ld;
@@ -308,25 +308,25 @@ pub class Solver{
         var xx=p.a;var xy=p.b;var yx=p.c;var yy=p.d;
         var r=b.r;
         if(b.mode==2){
-            let len=xx*xx+yx*yx;
+            const len=xx*xx+yx*yx;
             if(len>0.0001){
-                let f=Math.Abs(xx*yy-xy*yx)/len;r-=Deg(Math.Atan2(yx,xx));xy= -yx*f;yy=xx*f;
+                const f=Math.Abs(xx*yy-xy*yx)/len;r-=Deg(Math.Atan2(yx,xx));xy= -yx*f;yy=xx*f;
             }else{r+=Deg(Math.Atan2(yy,xy))-90.0;xx=0.0;yx=0.0;xy= -xy;}
         }
         if(b.mode>=3){
-            let rx=Math.Cos(Rad(r));let ry=Math.Sin(Rad(r));let u=xx*rx+xy*ry;let v=yx*rx+yy*ry;
-            let len=Length(u,v);var sign=1.0;if(b.mode==3 && xx*yy-xy*yx<0.0){sign= -1.0;}
+            const rx=Math.Cos(Rad(r));const ry=Math.Sin(Rad(r));const u=xx*rx+xy*ry;const v=yx*rx+yy*ry;
+            const len=Length(u,v);var sign=1.0;if(b.mode==3 && xx*yy-xy*yx<0.0){sign= -1.0;}
             if(len>0.000001){xx=u/len;yx=v/len;}else{xx=0.0;yx=0.0;}
             xy= -yx*sign;yy=xx*sign;r=0.0;
         }
         if(b.mode!=0){
-            let x0=Rad(r+b.kx);let y0=Rad(r+90.0+b.ky);
+            const x0=Rad(r+b.kx);const y0=Rad(r+90.0+b.ky);
             b.a=(xx*Math.Cos(x0)+xy*Math.Sin(x0))*b.ax;b.c=(yx*Math.Cos(x0)+yy*Math.Sin(x0))*b.ax;
             b.b=(xx*Math.Cos(y0)+xy*Math.Sin(y0))*b.ay;b.d=(yx*Math.Cos(y0)+yy*Math.Sin(y0))*b.ay;
         }else{b.a=xx*a+xy*c;b.c=yx*a+yy*c;b.b=xx*h+xy*d;b.d=yx*h+yy*d;}
     }
     fn Children(root:int32){
-        let r=self.m.bones.Get(root);if(r.parent>=0){r.Capture(self.m.bones.Get(r.parent));}
+        const r=self.m.bones.Get(root);if(r.parent>=0){r.Capture(self.m.bones.Get(r.parent));}
         for i in (root+1)..self.m.bones.Len(){
             var p=self.m.bones.Get(i).parent;
             while(p>root){p=self.m.bones.Get(p).parent;}
@@ -334,67 +334,67 @@ pub class Solver{
         }
     }
     fn IK(index:int32){
-        let c=self.m.rules.Get(index);if(c.bones.Len()==0 || c.mix==0.0){return;}
-        let target=self.m.bones.Get(c.target);let i=c.bones.Get(0);let b=self.m.bones.Get(i);
+        const c=self.m.rules.Get(index);if(c.bones.Len()==0 || c.mix==0.0){return;}
+        const target=self.m.bones.Get(c.target);const i=c.bones.Get(0);const b=self.m.bones.Get(i);
         if(!target.enabled || !b.enabled){return;}
         var dx=target.tx-b.tx;var dy=target.ty-b.ty;
         var frame=0.0;
         if(b.parent>=0 && b.mode!=1){
-            let p=self.m.bones.Get(b.parent);
+            const p=self.m.bones.Get(b.parent);
             var pa=p.a;var pb=p.b;var pc=p.c;var pd=p.d;
             if(b.mode==2 && pa*pa+pc*pc>0.000001){
-                let s=Math.Abs(pa*pd-pb*pc)/(pa*pa+pc*pc);
+                const s=Math.Abs(pa*pd-pb*pc)/(pa*pa+pc*pc);
                 pb= -pc*s;pd=pa*s;frame=Deg(Math.Atan2(pc,pa));
             }
-            let det=pa*pd-pb*pc;
+            const det=pa*pd-pb*pc;
             if(Math.Abs(det)<0.00000001){return;}
-            let wx=target.tx-p.tx;let wy=target.ty-p.ty;
+            const wx=target.tx-p.tx;const wy=target.ty-p.ty;
             dx=(pd*wx-pb*wy)/det-b.px;dy=(pa*wy-pc*wx)/det-b.py;
         }
-        let compress=c.value.Get(16)>0.0;let stretch=c.value.Get(17)>0.0;
-        let mix=c.mix;var mirror=1.0;var phase=0.0;
+        const compress=c.value.Get(16)>0.0;const stretch=c.value.Get(17)>0.0;
+        const mix=c.mix;var mirror=1.0;var phase=0.0;
         if(b.ax<0.0){mirror= -1.0;phase=180.0;}if(b.ay<0.0){mirror= -mirror;}
         var scale=1.0;
         if(c.bones.Len()==1){
-            let rotation=Deg(Math.Atan2(dy,dx))+frame+phase-b.kx;
+            const rotation=Deg(Math.Atan2(dy,dx))+frame+phase-b.kx;
             b.r+=Degrees(rotation-b.r)*mix;
             if(b.mode>=3){dx=target.tx-b.tx;dy=target.ty-b.ty;}
-            let extent=b.length*b.ax;let dist=Length(dx,dy);
+            const extent=b.length*b.ax;const dist=Length(dx,dy);
             if(extent>0.00001 && ((compress && dist<extent) || (stretch && dist>extent))){scale+=(dist/extent-1.0)*mix;}
         }else{
-            let childIndex=c.bones.Get(1);let child=self.m.bones.Get(childIndex);
+            const childIndex=c.bones.Get(1);const child=self.m.bones.Get(childIndex);
             if(b.mode!=0 || child.mode!=0){return;}
-            let sx=Math.Abs(b.ax);let sy=Math.Abs(b.ay);
-            let uniform=Math.Abs(sx-sy)<0.00001;
+            const sx=Math.Abs(b.ax);const sy=Math.Abs(b.ay);
+            const uniform=Math.Abs(sx-sy)<0.00001;
             if(!uniform || stretch){child.py=0.0;}
-            let anchor=Length(child.px*sx,child.py*sy);
-            let radius=child.length*Math.Abs(child.ax);
-            let u=radius*sx;let v=radius*sy;
+            const anchor=Length(child.px*sx,child.py*sy);
+            const radius=child.length*Math.Abs(child.ax);
+            const u=radius*sx;const v=radius*sy;
             if(anchor<0.00001 || u<0.00001){return;}
-            let soft=c.value.Get(6)*sx*(Math.Abs(child.ax)+1.0)*0.5;
-            var reach=Length(dx,dy);let over=reach-anchor-u+soft;
+            const soft=c.value.Get(6)*sx*(Math.Abs(child.ax)+1.0)*0.5;
+            var reach=Length(dx,dy);const over=reach-anchor-u+soft;
             if(soft>0.0 && over>0.0){
-                let k=Clamp(over/(2.0*soft),0.0,1.0);
+                const k=Clamp(over/(2.0*soft),0.0,1.0);
                 reach-=over-soft*k*(2.0-k);
             }
-            var elbow=0.0;let bend=c.bend;
+            var elbow=0.0;const bend=c.bend;
             if(uniform){
-                let dot=Clamp((reach*reach-anchor*anchor-u*u)/(2.0*anchor*u),-1.0,1.0);
+                const dot=Clamp((reach*reach-anchor*anchor-u*u)/(2.0*anchor*u),-1.0,1.0);
                 elbow=bend*Math.Atan2(Math.Sqrt(1.0-dot*dot),dot);
                 if(stretch && reach>anchor+u){scale+=(reach/(anchor+u)-1.0)*mix;}
             }else{
                 // Intersection between the target radius and a scaled second link.
-                let aa=u*u-v*v;let bb=anchor*u;let cc=anchor*anchor+v*v-reach*reach;
-                let disc=bb*bb-aa*cc;var cosine=2.0;
+                const aa=u*u-v*v;const bb=anchor*u;const cc=anchor*anchor+v*v-reach*reach;
+                const disc=bb*bb-aa*cc;var cosine=2.0;
                 if(disc>=0.0 && Math.Abs(aa)>0.000000001){
-                    let first=(Math.Sqrt(disc)-bb)/aa;let other=(-Math.Sqrt(disc)-bb)/aa;
+                    const first=(Math.Sqrt(disc)-bb)/aa;const other=(-Math.Sqrt(disc)-bb)/aa;
                     if(Math.Abs(first)<=1.0){cosine=first;}
                     if(Math.Abs(other)<=1.0 && (cosine>1.0 || Math.Abs(anchor+u*other)<Math.Abs(anchor+u*cosine))){cosine=other;}
                 }
                 if(cosine>1.0){
                     var min= -1.0;var max=1.0;
                     if(Math.Abs(aa)>0.000000001){
-                        let peak=Clamp(-bb/aa,-1.0,1.0);
+                        const peak=Clamp(-bb/aa,-1.0,1.0);
                         if(aa>0.0){min=peak;}else{max=peak;}
                     }
                     cosine=min;
@@ -402,8 +402,8 @@ pub class Solver{
                 }
                 elbow=bend*Math.Atan2(Math.Sqrt(1.0-cosine*cosine),cosine);
             }
-            let aim=Math.Atan2(dy,dx)-Math.Atan2(v*Math.Sin(elbow),anchor+u*Math.Cos(elbow));
-            let offset=Math.Atan2(child.py,child.px)*mirror;
+            const aim=Math.Atan2(dy,dx)-Math.Atan2(v*Math.Sin(elbow),anchor+u*Math.Cos(elbow));
+            const offset=Math.Atan2(child.py,child.px)*mirror;
             b.r+=Degrees(Deg(aim-offset)+phase-b.r)*mix;
             var angle=(Deg(elbow+offset)-child.kx)*mirror;if(child.ax<0.0){angle+=180.0;}
             child.r+=Degrees(angle-child.r)*mix;child.solved=false;
@@ -413,7 +413,7 @@ pub class Solver{
         b.solved=false;self.Matrix(i);self.Children(i);
     }
     fn Property(index:int32,channel:int32)->float64{
-        let c=self.m.rules.Get(index);let source=self.m.bones.Get(c.target);let offsets=c.offset;
+        const c=self.m.rules.Get(index);const source=self.m.bones.Get(c.target);const offsets=c.offset;
         if(c.local){
             if(channel==0){return source.r+offsets.Get(0);}if(channel==1){return source.px+offsets.Get(1);}
             if(channel==2){return source.py+offsets.Get(2);}if(channel==3){return source.ax+offsets.Get(3);}
@@ -432,23 +432,23 @@ pub class Solver{
         return Deg(Math.Atan2(source.d,source.b)-Math.Atan2(source.c,source.a))-90.0+sign*offsets.Get(5);
     }
     fn Follow(index:int32){
-        let rule=self.m.rules.Get(index);let links=rule.mapping;
+        const rule=self.m.rules.Get(index);const links=rule.mapping;
         for i in 0..rule.bones.Len(){
-            let id=rule.bones.Get(i);let b=self.m.bones.Get(id);
+            const id=rule.bones.Get(i);const b=self.m.bones.Get(id);
             var count:int32=6;if(self.m.modern){count=links.Len();}
             for j in 0..count{
                 var src=j;var dst=j;
-                if(self.m.modern){let entry=links.Get(j);src=entry.src;dst=entry.dst;}
-                let weight=rule.value.Get(dst);if(weight==0.0){continue;}
+                if(self.m.modern){const entry=links.Get(j);src=entry.src;dst=entry.dst;}
+                const weight=rule.value.Get(dst);if(weight==0.0){continue;}
                 var target=self.Property(index,src);
                 if(self.m.modern){
-                    let map=links.Get(j);target=map.offset+(target-map.input)*map.factor;
+                    const map=links.Get(j);target=map.offset+(target-map.input)*map.factor;
                     if(rule.clamp){
                         if(map.offset<map.limit){target=Clamp(target,map.offset,map.limit);}
                         else{target=Clamp(target,map.limit,map.offset);}
                     }
                 }
-                let relative=rule.additive;
+                const relative=rule.additive;
                 if(rule.localTarget){
                     if(dst==0){if(!relative){target-=b.r;}b.r+=weight*target;}
                     if(dst==1){if(!relative){target-=b.px;}b.px+=weight*target;}
@@ -458,7 +458,7 @@ pub class Solver{
                         var scale=b.ax;if(dst==4){scale=b.ay;}
                         if(relative){scale*=1.0+(target-1.0)*weight;}
                         else if(scale!=0.0){
-                            let prior=scale;scale+=(target-scale)*weight;
+                            const prior=scale;scale+=(target-scale)*weight;
                             if(!self.m.modern){scale/=prior;}
                         }
                         if(dst==3){b.ax=scale;}else{b.ay=scale;}
@@ -466,7 +466,7 @@ pub class Solver{
                 }else{
                     if(dst==0){
                         var delta=Rad(target);if(!relative){delta-=Math.Atan2(b.c,b.a);}
-                        let turn=Wrap(delta)*weight;b.Spin(turn,turn);
+                        const turn=Wrap(delta)*weight;b.Spin(turn,turn);
                     }
                     if(dst==1){if(!relative){target-=b.tx;}b.tx+=target*weight;}
                     if(dst==2){if(!relative){target-=b.ty;}b.ty+=target*weight;}
@@ -487,11 +487,11 @@ pub class Solver{
         }
     }
     fn Skin(index:int32){
-        let p=self.m.pieces.Get(index);self.px.Clear();self.py.Clear();
+        const p=self.m.pieces.Get(index);self.px.Clear();self.py.Clear();
         for i in 0..p.count{
             var x=0.0;var y=0.0;
             for j in p.starts.Get(i)..p.starts.Get(i+1){
-                let b=self.m.bones.Get(p.ids.Get(j));let w=p.xyw.Get(3*j+2);
+                const b=self.m.bones.Get(p.ids.Get(j));const w=p.xyw.Get(3*j+2);
                 var lx=p.xyw.Get(3*j);var ly=p.xyw.Get(3*j+1);
                 if(p.active){lx+=p.deform.Get(2*j);ly+=p.deform.Get(2*j+1);}
                 x+=(b.tx+lx*b.a+ly*b.b)*w;y+=(b.ty+lx*b.c+ly*b.d)*w;
@@ -500,53 +500,53 @@ pub class Solver{
         }
     }
     fn Arc(id:int32,parts:int32)->float64{
-        let j=1+id*3;let last=self.px.Len();let k=(j+1)%last;let l=(j+2)%last;let t=(j+3)%last;
-        let x0=self.px.Get(j);let y0=self.py.Get(j);let x1=self.px.Get(k);let y1=self.py.Get(k);
-        let x2=self.px.Get(l);let y2=self.py.Get(l);let x3=self.px.Get(t);let y3=self.py.Get(t);
+        const j=1+id*3;const last=self.px.Len();const k=(j+1)%last;const l=(j+2)%last;const t=(j+3)%last;
+        const x0=self.px.Get(j);const y0=self.py.Get(j);const x1=self.px.Get(k);const y1=self.py.Get(k);
+        const x2=self.px.Get(l);const y2=self.py.Get(l);const x3=self.px.Get(t);const y3=self.py.Get(t);
         var x=x0;var y=y0;var len=0.0;
         self.segments.Clear();
         for n in 1..(parts+1){
-            let time=(n as float64)/(parts as float64);
-            let nx=Cubic(x0,x1,x2,x3,time);let ny=Cubic(y0,y1,y2,y3,time);
+            const time=(n as float64)/(parts as float64);
+            const nx=Cubic(x0,x1,x2,x3,time);const ny=Cubic(y0,y1,y2,y3,time);
             len+=Length(nx-x,ny-y);self.segments.Push(len);x=nx;y=ny;
         }
         return len;
     }
     fn Point(index:int32,dist:float64,total:float64){
-        let path=self.m.pieces.Get(index);var d=dist;
+        const path=self.m.pieces.Get(index);var d=dist;
         if(path.closed){d-=total*Math.Floor(d/total);}
-        let n=self.px.Len();
+        const n=self.px.Len();
         if(d<0.0 || d>total){
             var at:int32=1;var next:int32=2;var travel=d;
             if(d>total){at=n-2;next=at-1;travel=total-d;}
-            let x=self.px.Get(at);let y=self.py.Get(at);
+            const x=self.px.Get(at);const y=self.py.Get(at);
             var r=Math.Atan2(self.py.Get(next)-y,self.px.Get(next)-x);
             self.position.Push(x+travel*Math.Cos(r));self.position.Push(y+travel*Math.Sin(r));
             if(d>total){r=Wrap(r+3.1415927);}self.position.Push(r);return;
         }
         var id:int32=0;var prior=0.0;
         while(id+1<self.spans.Len() && d>self.spans.Get(id)){prior=self.spans.Get(id);id+=1;}
-        let span=self.spans.Get(id)-prior;var t=0.0;
+        const span=self.spans.Get(id)-prior;var t=0.0;
         if(span>0.00000001){t=Clamp((d-prior)/span,0.0,1.0);}
         if(path.constant){
-            let aim=self.Arc(id,10)*t;var part:int32=0;var start=0.0;
+            const aim=self.Arc(id,10)*t;var part:int32=0;var start=0.0;
             while(part<9 && aim>self.segments.Get(part)){start=self.segments.Get(part);part+=1;}
-            let end=self.segments.Get(part);t=part as float64;
+            const end=self.segments.Get(part);t=part as float64;
             if(end>start){t+=(aim-start)/(end-start);}t*=0.1;
         }
-        let j=id*3+1;let k=(j+1)%n;let l=(j+2)%n;let h=(j+3)%n;
-        let x=Cubic(self.px.Get(j),self.px.Get(k),self.px.Get(l),self.px.Get(h),t);
-        let y=Cubic(self.py.Get(j),self.py.Get(k),self.py.Get(l),self.py.Get(h),t);
-        let u=1.0-t;
+        const j=id*3+1;const k=(j+1)%n;const l=(j+2)%n;const h=(j+3)%n;
+        const x=Cubic(self.px.Get(j),self.px.Get(k),self.px.Get(l),self.px.Get(h),t);
+        const y=Cubic(self.py.Get(j),self.py.Get(k),self.py.Get(l),self.py.Get(h),t);
+        const u=1.0-t;
         var dx=x-self.px.Get(j)*u*u-2.0*self.px.Get(k)*u*t-self.px.Get(l)*t*t;
         var dy=y-self.py.Get(j)*u*u-2.0*self.py.Get(k)*u*t-self.py.Get(l)*t*t;
         if(t<0.001){dx=self.px.Get(k)-self.px.Get(j);dy=self.py.Get(k)-self.py.Get(j);}
         self.position.Push(x);self.position.Push(y);self.position.Push(Math.Atan2(dy,dx));
     }
     fn Path(index:int32){
-        let rule=self.m.rules.Get(index);let id=self.active.Get(rule.target);
+        const rule=self.m.rules.Get(index);const id=self.active.Get(rule.target);
         if(id<0){return;}
-        let path=self.m.pieces.Get(id);if(path.kind!=4 || path.count<3){return;}
+        const path=self.m.pieces.Get(id);if(path.kind!=4 || path.count<3){return;}
         self.Skin(id);
         var curves=path.count/3;if(!path.closed){curves-=1;}
         if(curves<=0){return;}
@@ -558,14 +558,14 @@ pub class Solver{
             self.spans.Push(total);
         }
         if(total<0.000001){return;}
-        let n=rule.bones.Len();var position=rule.value.Get(7);
+        const n=rule.bones.Len();var position=rule.value.Get(7);
         if(rule.positionMode==1){position*=total;}
-        let spacing=rule.spacing;var sum=0.0;
+        const spacing=rule.spacing;var sum=0.0;
         for j in 0..n{
-            let b=self.m.bones.Get(rule.bones.Get(j));var gap=spacing;
+            const b=self.m.bones.Get(rule.bones.Get(j));var gap=spacing;
             if(rule.spacingMode==2){gap*=total;}
             else if(b.length>0.00001){
-                let scale=Length(b.a,b.c);
+                const scale=Length(b.a,b.c);
                 if(rule.spacingMode==3){gap=b.length*scale;sum+=gap;}
                 else{
                     if(rule.spacingMode==0){gap+=b.length;if(gap<0.0){gap=0.0;}}
@@ -581,33 +581,33 @@ pub class Solver{
             position+=gap;self.Point(id,position,total);
         }
         var x=self.position.Get(0);var y=self.position.Get(1);var offset=Rad(rule.turn);
-        let target=self.m.bones.Get(self.m.slots.Get(rule.target).bone);
+        const target=self.m.bones.Get(self.m.slots.Get(rule.target).bone);
         if(target.a*target.d-target.b*target.c<0.0){offset= -offset;}
         for j in 0..n{
-            let b=self.m.bones.Get(rule.bones.Get(j));let at=(j+1)*3;
+            const b=self.m.bones.Get(rule.bones.Get(j));const at=(j+1)*3;
             b.tx+=(x-b.tx)*rule.mx;b.ty+=(y-b.ty)*rule.my;
-            let nx=self.position.Get(at);let ny=self.position.Get(at+1);let dx=nx-x;let dy=ny-y;
+            const nx=self.position.Get(at);const ny=self.position.Get(at+1);const dx=nx-x;const dy=ny-y;
             x=nx;y=ny;
             if(rule.rotateMode==2){
-                let base=b.length*Length(b.a,b.c);
+                const base=b.length*Length(b.a,b.c);
                 if(base>0.000001){b.Stretch(1.0+(Length(dx,dy)/base-1.0)*rule.mix,0);}
             }
             var heading=Math.Atan2(dy,dx);
             if(rule.rotateMode==0){heading=self.position.Get(at-1);}
             else if(self.distance.Get(j)==0.0){heading=self.position.Get(at+2);}
-            let angle=heading-Math.Atan2(b.c,b.a);
+            const angle=heading-Math.Atan2(b.c,b.a);
             if(rule.rotateMode==1 && rule.turn==0.0){
-                let extent=b.length*Length(b.a,b.c);x+=(extent*Math.Cos(heading)-dx)*rule.mix;y+=(extent*Math.Sin(heading)-dy)*rule.mix;
+                const extent=b.length*Length(b.a,b.c);x+=(extent*Math.Cos(heading)-dx)*rule.mix;y+=(extent*Math.Sin(heading)-dy)*rule.mix;
             }
-            let turn=Wrap(angle+offset)*rule.mix;b.Spin(turn,turn);
+            const turn=Wrap(angle+offset)*rule.mix;b.Spin(turn,turn);
         }
         // A chain is solved together. Children see every solved world
         // matrix before being propagated, including attachments on its tip.
         for j in 0..n{
-            let b=self.m.bones.Get(rule.bones.Get(j));b.chain=true;if(b.parent>=0){b.Capture(self.m.bones.Get(b.parent));}
+            const b=self.m.bones.Get(rule.bones.Get(j));b.chain=true;if(b.parent>=0){b.Capture(self.m.bones.Get(b.parent));}
         }
         for i in 0..self.m.bones.Len(){
-            let b=self.m.bones.Get(i);b.propagate=b.chain;
+            const b=self.m.bones.Get(i);b.propagate=b.chain;
             if(!b.chain && b.parent>=0 && self.m.bones.Get(b.parent).propagate && b.enabled){
                 self.Matrix(i);b.propagate=true;
             }
@@ -615,30 +615,30 @@ pub class Solver{
         }
     }
     fn Slider(index:int32){
-        let c=self.m.rules.Get(index);if(c.mix==0.0){return;}
+        const c=self.m.rules.Get(index);if(c.mix==0.0){return;}
         var time=c.value.Get(7);
         if(c.driver>=0){
             time=c.bias+(self.Property(index,c.driver)-c.origin)*c.slope;
             if(!c.loop && time<0.0){time=0.0;}
         }
         self.additive=c.additive;self.Sample(c.slider,time,c.loop,c.mix);self.additive=false;
-        let clip=self.m.clips.Get(c.slider);
+        const clip=self.m.clips.Get(c.slider);
         for j in 0..clip.channels.Len(){
-            let ch=clip.channels.Get(j);
+            const ch=clip.channels.Get(j);
             if(ch.kind<10 || ch.kind==18){self.m.bones.Get(ch.target).solved=false;}
         }
         for j in 0..clip.channels.Len(){
-            let ch=clip.channels.Get(j);
+            const ch=clip.channels.Get(j);
             if(ch.kind<10 || ch.kind==18){self.Matrix(ch.target);self.Children(ch.target);}
         }
     }
     fn Update(){
         for i in 0..self.m.bones.Len(){
-            let b=self.m.bones.Get(i);if(b.targeted){b.px=b.goalX;b.py=b.goalY;}
+            const b=self.m.bones.Get(i);if(b.targeted){b.px=b.goalX;b.py=b.goalY;}
             if(b.enabled){self.Matrix(i);}
         }
         for ordinal in 0..self.m.ordered.Len(){
-            let i=self.m.ordered.Get(ordinal);let rule=self.m.rules.Get(i);
+            const i=self.m.ordered.Get(ordinal);const rule=self.m.rules.Get(i);
             if(!rule.enabled){continue;}rule.Apply();
             if(rule.kind==0){self.IK(i);}else if(rule.kind==1){self.Follow(i);}else if(rule.kind==2){self.Path(i);}else if(rule.kind==3){self.Simulate(i);}else{self.Slider(i);}
         }

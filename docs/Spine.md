@@ -42,6 +42,6 @@ let batch = Spine.Batch(player);
 `LoadAsset` 面向单页 4.3 JSON 子集，使用固定调色板做软件预览。复杂约束、变形和多页图集由 `ParseJson` 和 `ParseSkel` 创建的 `Rig` 处理。应用应为每个角色各自创建实例。
 
 ```sh
-../wang/target/release/wang test tests/Spine.test.wang -j 1
-../wang/target/release/wang test tests/Spine.test.wang -j 1 --native
+wang test tests/Spine.test.wang -j 1
+wang test tests/Spine.test.wang -j 1 --native
 ```
