@@ -1,8 +1,8 @@
 // Standalone test driver. With no options all inputs are in this repository.
 // --gpu and --reference read local verified inputs, --fetch permits downloads.
-import os;
+import OperatingSystem;
 @Version("1")
-fn Need(ok:bool,why:string){if(!ok){Io.Println(why);os.exit(1);}}
+fn Need(ok:bool,why:string){if(!ok){Io.Println(why);OperatingSystem.exit(1);}}
 fn Ok(r:json)->bool{return Json.AsBool(Json.Get(r,"ok"));}
 fn File(path:string)->bool{
     const st=Sys.FsStat(path,false);return Ok(st) && Json.AsBool(Json.Get(st,"value.is_file")) && !Json.AsBool(Json.Get(st,"value.is_symlink"));
@@ -14,17 +14,17 @@ fn Dir(path:string){
 fn Command(exe:string,args:List<string>,cwd:string)->string{
     const r=Sys.Exec(exe,args,cwd);
     if(Json.Type(Json.Get(r,"code"))!="int" || Json.AsI64(Json.Get(r,"code"))!=0){
-        Io.Println(Json.Stringify(r));os.exit(1);
+        Io.Println(Json.Stringify(r));OperatingSystem.exit(1);
     }
     return Json.AsString(Json.Get(r,"stdout")).Trim();
 }
 fn Compiler()->string{
-    var exe=os.env("WANG_EXE");
+    var exe=OperatingSystem.env("WANG_EXE");
     if(exe==""){
-        const windows=os.platform()=="windows";
+        const windows=OperatingSystem.platform()=="windows";
         var sep=":";var binary="wang";
         if(windows){sep=";";binary="wang.exe";}
-        const dirs=os.env("PATH").Split(sep);
+        const dirs=OperatingSystem.env("PATH").Split(sep);
         for path in dirs {
             if(path==""){continue;}
             const candidate=path.Replace("\\","/")+"/"+binary;
@@ -33,8 +33,8 @@ fn Compiler()->string{
             }
         }
     }
-    Need(exe.StartsWith("/") || (os.platform()=="windows" && exe.Len()>3 && exe.Substr(1,1)==":"),"Set WANG_EXE to an absolute path");
-    Io.Println(Command(exe,["--version"],os.cwd()));
+    Need(exe.StartsWith("/") || (OperatingSystem.platform()=="windows" && exe.Len()>3 && exe.Substr(1,1)==":"),"Set WANG_EXE to an absolute path");
+    Io.Println(Command(exe,["--version"],OperatingSystem.cwd()));
     return exe;
 }
 fn Digest(path:string)->string{
@@ -45,7 +45,7 @@ fn Input(url:string,path:string,hash:string,fetch:bool){
     if(!File(path) && fetch){
         const tmp=path+".download";
         Need(!Ok(Sys.FsStat(tmp,false)) && !Ok(Sys.FsStat(path,false)),"Unexpected fixture destination "+path);
-        Command("/usr/bin/curl",["--proto","=https","--fail","--silent","--show-error","--retry","2","--max-time","90","-o",tmp,url],os.cwd());
+        Command("/usr/bin/curl",["--proto","=https","--fail","--silent","--show-error","--retry","2","--max-time","90","-o",tmp,url],OperatingSystem.cwd());
         Need(Digest(tmp)==hash,"Unexpected download "+url);
         Need(Ok(Sys.FsCopy(tmp,path)) && Ok(Sys.FsRemove(tmp)),"Cannot finalize "+path);
     }
@@ -84,9 +84,9 @@ fn Prepare(fetch:bool,reference:bool){
 }
 fn Oracle(w:string,name:string){
     const entry="tests/reference/"+name+".wang";const dir="build/"+name;
-    Command(w,["check",entry,"--ownership"],os.cwd());
-    Command(w,["build-bin",entry,"--backend","native","--no-plugins","-o",dir],os.cwd());
-    const report=Command(os.cwd()+"/"+dir+"/BlackEngine-Spine2D",[],"build/reference");
+    Command(w,["check",entry,"--ownership"],OperatingSystem.cwd());
+    Command(w,["build-bin",entry,"--backend","native","--no-plugins","-o",dir],OperatingSystem.cwd());
+    const report=Command(OperatingSystem.cwd()+"/"+dir+"/BlackEngine-Spine2D",[],"build/reference");
     Need(Ok(Sys.FsWriteTextAtomic("build/"+name+".log",report)),"Cannot save report");
     if(name=="Compare"){
         var n:int64=0;var samples:int64=0;var frames:int64=0;
@@ -115,17 +115,17 @@ fn main(){
     }
     Need(!fetch || gpu || reference,"Choose --gpu or --reference with --fetch");
     const w=Compiler();
-    Command(w,["check","src/Spine.wang","--ownership"],os.cwd());
+    Command(w,["check","src/Spine.wang","--ownership"],OperatingSystem.cwd());
     for suite in ["Spine","Runtime","Gpu"]{
         const test="tests/"+suite+".test.wang";
         for backend in ["vm","native"]{
             const args:List<string> = ["test",test,"--strict","--quiet","-j","1"];
             if(backend=="native"){args.Push("--native");}
-            Io.Println(suite+" "+backend+" "+Command(w,args,os.cwd()));
+            Io.Println(suite+" "+backend+" "+Command(w,args,OperatingSystem.cwd()));
         }
     }
     if(!gpu && !reference){return;}
-    Need(os.platform()=="macos" && Command("/usr/bin/uname",["-m"],os.cwd())=="arm64","GPU and reference harnesses require Apple Silicon macOS");
+    Need(OperatingSystem.platform()=="macos" && Command("/usr/bin/uname",["-m"],OperatingSystem.cwd())=="arm64","GPU and reference harnesses require Apple Silicon macOS");
     Prepare(fetch,reference);
     if(gpu){Oracle(w,"GpuReadback");}
     if(reference){Oracle(w,"Compare");Oracle(w,"Geometry");}

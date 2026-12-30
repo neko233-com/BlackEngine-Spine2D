@@ -4,19 +4,19 @@
 
 ## 接入
 
-在应用的 `wang.toml` 中声明依赖，执行 `wang get .` 后将应用的 `wang.lock` 提交到版本控制。引擎和其他应用可以各自锁定特定提交。
+在应用的 `wang.toml` 中声明依赖，使用 Wang 1.0.11，选择已审核的完整 Git 提交并执行 `wang get . --install Spine2D --commit <完整提交 SHA>`，然后提交生成的 `wang.lock`。仓库声明 BlackEngine >=0.5.0（最低版本，不代表未来版本已验收）。
 
 ```toml
 [dependencies]
-spine2d = { git = "https://github.com/neko233-com/BlackEngine-Spine2D", branch = "main" }
+Spine2D = { git_package = { origin = "https://github.com/neko233-com/BlackEngine-Spine2D", branch = "main" } }
 ```
 
 ```wang
-import spine2d;
+import Spine2D;
 @Version("1")
 
-pub fn Create(skeleton:bytes, sheet:string)->spine2d.Rig{
-    let actor=spine2d.ParseSkel(skeleton,sheet);
+pub fn Create(skeleton:bytes, sheet:string)->Spine2D.Rig{
+    const actor=Spine2D.ParseSkel(skeleton,sheet);
     if(!actor.ok){Panic(actor.error);}
     Assert(actor.Play("idle",true));
     return actor;
@@ -38,12 +38,18 @@ JSON 用 `ParseJson(text, sheet)`。每个角色调用一次解析，分别持�
 
 ## 自测
 
-开发使用 Wang Release。默认使用 PATH 上的全局 Wang，也可用 `WANG_EXE` 明确指定绝对路径。运行以下命令时工作目录为本仓库。默认套件不下载任何内容。
+使用经过官方发行校验的 Wang 1.0.11，CWANG=0。先核对 `wang version` 输出 `wang 1.0.11`。在仓库根目录，仅运行自包含测试，不下载第三方素材：
 
 ```sh
-wang run tests/Verify.wang
-wang run examples/Live.wang
+wang check . --ownership
+wang test tests/Spine.test.wang --strict -j1
+wang test tests/Runtime.test.wang --strict -j1
+wang test tests/Gpu.test.wang --strict -j1
 ```
+
+对同样三个文件分别增加 `--wbc` 和 `--native` 复验（不回退到其它后端）。官方 Mac ARM64 1.0.11 实际：严格所有权 0 诊断，15 模块、670 函数；纯合成测试 Source/WBC/native 各 25/25（14 游戏层、7 运行时、4 GPU 数据），无失败、无不支持。软件预览重构前后原生输出完全相同：两个帧哈希 -7271577037284972、4167415020081043，着色像素 512、511，烘焙帧与第二帧一致。测试已冻结这些值。颜色四元组以无分配的偏置 9 位通道压入一个 scalar，使光栅函数符合 16 参数限制，保留原有有符号整数行为。
+
+以下旧版可选对照记录是历史能力说明，当前 1.0.11 检查点未重新运行，不能代表当前设备 GPU/第三方参考验收。
 
 在 Apple Silicon Mac 上可选做 GPU 和官方逐帧对照。首次添加 `--fetch` 下载固定摘要的测试样本和参考库。后续可去掉该参数，使用本地缓存。仅运行 `--gpu` 不需要 JavaScriptCore 或参考库。
 
@@ -51,9 +57,8 @@ wang run examples/Live.wang
 wang run tests/Verify.wang -- --fetch --gpu --reference
 ```
 
-- 默认检查所有权、14 个游戏层、7 个运行时和 4 个 GPU 数据测试，在 VM 和原生后端分别执行。
 - `--gpu` 使用独立的 Mac CGL 上下文，实际执行顶点着色器并从 RGBA32F 帧缓冲读回结果。四个模型各用 JSON 和 SKEL 运行 60 帧，与 CPU 对照 967,824 个索引顶点。
 - `--reference` 使用隔离的测试程序和 4.1.56、4.2.121、4.3.17 参考库。30 组模型与版本组合、334 个动作和过渡用例，共 40,955 帧。位置容差 0.005，矩阵线性项容差 0.0001。另对比 2,289,126 个索引顶点的位置、UV、图集页和混合模式。
 - 测试清单在 [models.lock](tests/reference/models.lock) 和 [runtimes.lock](tests/reference/runtimes.lock)。下载输入、原生程序和日志只写入 `build/`。第三方示例和官方运行库不随源码提交，使用前请查看 [Spine 许可](https://esotericsoftware.com/spine-runtimes-license)。
 
-已验证 Spine 4.1.17、4.2.22、4.3.75-beta 导出。其他版本、反向凹裁剪和任意混合组合不在验证范围内。图集使用 PNG 页。不是官方 Runtime。
+历史参考验证覆盖 Spine 4.1.17、4.2.22、4.3.75-beta 导出。其他版本、反向凹裁剪和任意混合组合不在验证范围内。图集使用 PNG 页。不是官方 Runtime。

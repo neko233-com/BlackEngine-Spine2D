@@ -1,10 +1,10 @@
 // BlackEngine-Spine2D. The 1.x API and fixed-step rig API share one entry.
 // Input is supplied by the caller. No file loading, device or clock here.
-import "spine2d/Data.wang" as data;
-import "spine2d/Export.wang" as source;
-import "spine2d/Skel.wang" as skel;
-import "spine2d/Atlas.wang" as atlas;
-import "spine2d/Pose.wang" as pose;
+import "spine2d/Data.wang" as SpineData;
+import "spine2d/Export.wang" as SpineSource;
+import "spine2d/Skel.wang" as SpineSkel;
+import "spine2d/Atlas.wang" as SpineAtlas;
+import "spine2d/Pose.wang" as SpinePose;
 import "vendor/Spine43.wang" as Spine43;
 import "vendor/Image.wang" as Image;
 
@@ -1489,7 +1489,7 @@ pub fn RenderPreviewBaked(bp: BakedPlayer, sheet: Spine43.Sheet, width: int64, h
 pub class Surface {
     slot:int32;page:int32;blend:int32;rgb:int64;dark:int64;opacity:float64;
     xyuv:List<float64>;indices:List<int32>;
-    fn Vertex(x:float64,y:float64,u:float64,v:float64,r:atlas.Region,p:atlas.Page){
+    fn Vertex(x:float64,y:float64,u:float64,v:float64,r:SpineAtlas.Region,p:SpineAtlas.Page){
         var a=u;var b=v;
         if(r.rotation==90){a=v;b=1.0-u;}
         if(r.rotation==180){a=1.0-u;b=1.0-v;}
@@ -1500,8 +1500,8 @@ pub class Surface {
         self.xyuv.Push(((r.x as float64)+du)/(p.w as float64));
         self.xyuv.Push(((r.y as float64)+dv)/(p.h as float64));
     }
-    fn Region(a:data.Piece,b:data.Bone,r:atlas.Region,p:atlas.Page){
-        const angle=pose.Rad(a.rotation);
+    fn Region(a:SpineData.Piece,b:SpineData.Bone,r:SpineAtlas.Region,p:SpineAtlas.Page){
+        const angle=SpinePose.Rad(a.rotation);
         const c=Math.Cos(angle);const s=Math.Sin(angle);
         for k in 0..4{
             var u=0.0;var v=0.0;
@@ -1514,7 +1514,7 @@ pub class Surface {
         self.indices.Push(0);self.indices.Push(1);self.indices.Push(2);
         self.indices.Push(2);self.indices.Push(3);self.indices.Push(0);
     }
-    fn Mesh(a:data.Piece,solver:pose.Solver,r:atlas.Region,p:atlas.Page){
+    fn Mesh(a:SpineData.Piece,solver:SpinePose.Solver,r:SpineAtlas.Region,p:SpineAtlas.Page){
         solver.Skin(a.source);
         for i in 0..a.count{
             const u=(a.uv.Get(i*2)*(r.ow as float64)-(r.left as float64))/(r.w as float64);
@@ -1533,7 +1533,7 @@ pub class Mask{
     fn Cross(i:int32,j:int32,u:float64,v:float64)->float64{
         return (self.x.Get(j)-self.x.Get(i))*(v-self.y.Get(i))-(self.y.Get(j)-self.y.Get(i))*(u-self.x.Get(i));
     }
-    fn Begin(s:pose.Solver,p:data.Piece)->bool{
+    fn Begin(s:SpinePose.Solver,p:SpineData.Piece)->bool{
         if(self.running){return true;}
         const n=s.px.Len();if(n<3 || n>2048){return false;}
         self.x.Clear();self.y.Clear();self.poly.Clear();self.faces.Clear();
@@ -1660,7 +1660,7 @@ pub class LivePacket{
     min_x:float64;max_x:float64;min_y:float64;max_y:float64;
     pieces:List<int32>;regions:List<int32>;order:List<int32>;
     boxes:List<float64>;deform_sources:List<int32>;deform_bases:List<int32>;
-    scratch:Surface;identity:data.Bone;
+    scratch:Surface;identity:SpineData.Bone;
     fn Clear(){
         self.ready=false;self.vertices.Clear();self.weights.Clear();self.indices.Clear();self.runs.Clear();
         self.pieces.Clear();self.regions.Clear();self.order.Clear();self.palette.Clear();
@@ -1682,7 +1682,7 @@ pub class LivePacket{
         self.vertices.Push(color as float64);self.vertices.Push(delta as float64);
         self.vertices.Push(id as float64);self.vertices.Push(0.0);
     }
-    fn Build(m:data.Model,s:pose.Solver,sheet:atlas.Atlas){
+    fn Build(m:SpineData.Model,s:SpinePose.Solver,sheet:SpineAtlas.Atlas){
         self.Clear();self.revision+=1;
         const bones=m.bones.Len();const slots=m.slots.Len();
         for i in 0..bones{
@@ -1741,7 +1741,7 @@ pub class LivePacket{
     fn Write(k:int32,x:float64,y:float64,z:float64,w:float64){
         self.palette.Set(k,x);self.palette.Set(k+1,y);self.palette.Set(k+2,z);self.palette.Set(k+3,w);
     }
-    fn Pose(m:data.Model){
+    fn Pose(m:SpineData.Model){
         self.min_x=100000000.0;self.min_y=100000000.0;self.max_x= -100000000.0;self.max_y= -100000000.0;
         const nb=m.bones.Len();
         for i in 0..nb{
@@ -1775,7 +1775,7 @@ pub class LivePacket{
             }
         }
     }
-    fn Prepare(m:data.Model,s:pose.Solver,sheet:atlas.Atlas)->bool{
+    fn Prepare(m:SpineData.Model,s:SpinePose.Solver,sheet:SpineAtlas.Atlas)->bool{
         const n=m.slots.Len();var change=self.order.Len()!=n;
         var influences:int32=0;var indices:int32=0;
         for i in 0..n{
@@ -1806,7 +1806,7 @@ fn Packet()->LivePacket{
         min_x:0.0,max_x:0.0,min_y:0.0,max_y:0.0,pieces:List.New(),regions:List.New(),order:List.New(),
         boxes:List.New(),deform_sources:List.New(),deform_bases:List.New(),
         scratch:new Surface{slot:0,page:0,blend:0,rgb:0,dark:0,opacity:0.0,xyuv:List.New(),indices:List.New()},
-        identity:data.NewBone("",-1)};
+        identity:SpineData.NewBone("",-1)};
 }
 
 // Shared with device adapters and the independent GPU readback test.
@@ -1839,7 +1839,7 @@ vec2 skin(){
 
 pub class Rig{
     gpu:LivePacket;cpu_frames:int64;
-    ok:bool;error:string;folder:string;model:data.Model;sheet:atlas.Atlas;solver:pose.Solver;
+    ok:bool;error:string;folder:string;model:SpineData.Model;sheet:SpineAtlas.Atlas;solver:SpinePose.Solver;
     layers:List<int32>;pins:Map<int32,string>;surfaces:List<Surface>;
     current:int32;expression:int32;time:float64;faceTime:float64;weight:float64;repeat:bool;
     jaw:int32;travel:float64;mouth:int32;closed:string;opened:string;level:float64;target:float64;hold:int32;
@@ -1862,14 +1862,14 @@ pub class Rig{
     }
     pub fn PhysicsRotate(x:float64,y:float64,degrees:float64)->bool{
         if(!self.ok || !Finite(x) || !Finite(y) || !Finite(degrees)){return self.Reject("invalid physics rotation");}
-        for i in 0..self.model.rules.Len(){const c=self.model.rules.Get(i);if(c.kind==3){c.spring.Rotate(x,y,pose.Rad(degrees));}}
+        for i in 0..self.model.rules.Len(){const c=self.model.rules.Get(i);if(c.kind==3){c.spring.Rotate(x,y,SpinePose.Rad(degrees));}}
         return true;
     }
     fn WriteConstraint(index:int32,key:string,value:float64,release:bool)->bool{
         if(!self.ok || index<0 || index>=self.model.rules.Len() || key=="" || !Finite(value)){return self.Reject("invalid constraint");}
         const c=self.model.rules.Get(index);
         for i in 0..18{
-            if(data.Param(c.kind,i)!=key){continue;}
+            if(SpineData.Param(c.kind,i)!=key){continue;}
             if(release){c.pins.Remove(i);self.error="";return true;}
             if((i==11 && (value<0.0 || value>1.0)) || ((i==6 || i==10 || i==12) && value<0.0) ||
                 (i==15 && Math.Abs(value)!=1.0)){return self.Reject("invalid "+key);}
@@ -2039,7 +2039,7 @@ pub class Rig{
     }
     pub fn Voice(rms:float64)->bool{
         if(!(rms>=0.0 && rms<=1.0) || (self.jaw<0 && self.mouth<0)){return self.Reject("bind a jaw or mouth first and use normalized RMS");}
-        self.target=pose.Clamp((rms-0.015)/0.285,0.0,1.0);self.hold=6;self.error="";return true;
+        self.target=SpinePose.Clamp((rms-0.015)/0.285,0.0,1.0);self.hold=6;self.error="";return true;
     }
     pub fn PCM16(block:bytes,offset:int32,length:int32,channels:int32)->bool{
         if((channels!=1 && channels!=2) || offset<0 || length<0 || length>65536 ||
@@ -2144,15 +2144,15 @@ pub class Rig{
 }
 pub fn Parse(bytesIn:bytes,kind:string,atlasText:string)->Rig{
     const rules=Json.Array();
-    const sheet=atlas.Parse(atlasText);var m=data.Empty();
+    const sheet=SpineAtlas.Parse(atlasText);var m=SpineData.Empty();
     if(sheet.error!=""){m.Fail(sheet.error);}
-    else if(kind=="skel"){m=skel.Parse(bytesIn);}
-    else if(kind=="json"){m=source.Parse(bytesIn.AsString());}
+    else if(kind=="skel"){m=SpineSkel.Parse(bytesIn);}
+    else if(kind=="json"){m=SpineSource.Parse(bytesIn.AsString());}
     else{m.Fail("expected .json or .skel");}
     m.Bind(sheet);
     var hasPhysics=false;
     for i in 0..m.rules.Len(){const c=m.rules.Get(i);Json.Push(rules,c.Describe());if(c.kind==3){hasPhysics=true;}}
-    const solver=new pose.Solver{rotation:List.New(),lane: -1,incoming: -1,fade:0.0,additive:false,spans:List.New(),segments:List.New(),position:List.New(),distance:List.New(),physics:true,advance:false,clock:0.0,previous:0.0,m:m,active:List.New(),px:List.New(),py:List.New(),order:List.New(),deformed:List.New()};
+    const solver=new SpinePose.Solver{rotation:List.New(),lane: -1,incoming: -1,fade:0.0,additive:false,spans:List.New(),segments:List.New(),position:List.New(),distance:List.New(),physics:true,advance:false,clock:0.0,previous:0.0,m:m,active:List.New(),px:List.New(),py:List.New(),order:List.New(),deformed:List.New()};
     const a=new Rig{gpu:Packet(),cpu_frames:0,mask:MaskNew(),layersOn:List.New(),mixes:Map.New(),events:Json.Array(),constraints:rules,physics:hasPhysics,ok:m.error=="",error:m.error,folder:"",model:m,sheet:sheet,solver:solver,layers:List.New(),pins:Map.New(),surfaces:List.New(),
         current: -1,expression: -1,time:0.0,faceTime:0.0,weight:1.0,repeat:true,
         jaw: -1,travel:3.0,mouth: -1,closed:"",opened:"",level:0.0,target:0.0,hold: -2,count:0,triangles:0};
@@ -2224,5 +2224,5 @@ pub fn Configure(a:Rig,cfg:json)->bool{
 
 pub fn ParseJson(text:string,atlas_text:string)->Rig{return Parse(text.AsBytes(),"json",atlas_text);}
 pub fn ParseSkel(binary:bytes,atlas_text:string)->Rig{return Parse(binary,"skel",atlas_text);}
-pub fn ParseAtlas(text:string)->atlas.Atlas{return atlas.Parse(text);}
-pub fn Relative(path:string)->bool{return atlas.Relative(path);}
+pub fn ParseAtlas(text:string)->SpineAtlas.Atlas{return SpineAtlas.Parse(text);}
+pub fn Relative(path:string)->bool{return SpineAtlas.Relative(path);}

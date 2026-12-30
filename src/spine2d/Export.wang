@@ -1,5 +1,5 @@
-import "Data.wang" as data;
-import "Document.wang" as doc;
+import "Data.wang" as ExportData;
+import "Document.wang" as ExportDocument;
 @Version("1")
 fn Channel(name:string)->int32{
     const names=["rotate","translate","translatex","translatey","scale","scalex","scaley","shear","shearx","sheary"];
@@ -7,7 +7,7 @@ fn Channel(name:string)->int32{
     return -1;
 }
 class Parser{
-    m:data.Model;d:doc.Document;
+    m:ExportData.Model;d:ExportDocument.Document;
     fn S(obj:int32,key:string,base:string)->string{
         const j=self.d.Field(obj,key);
         if(j<0 || self.d.Kind(j)=="null"){return base;}
@@ -171,7 +171,7 @@ class Parser{
                 const target=self.S(j,"target",self.S(j,"source",self.S(j,"slot",self.S(j,"bone",""))));
                 var id=m.boneIds.GetOr(target,-1);if(k==2){id=m.slotIds.GetOr(target,-1);}
                 var order:int32=0;if(m.modern){order=m.rules.Len();}
-                const c=data.Rule(k,self.N(j,"order",order as float64) as int32,id);
+                const c=ExportData.Rule(k,self.N(j,"order",order as float64) as int32,id);
                 c.name=self.S(j,"name","");c.required=self.Bool(j,"skin");
                 var b=d.First(d.Field(j,"bones"));while(b>=0){c.bones.Push(m.boneIds.GetOr(d.Text(b),-1));b=d.Next(b);}
                 if(k==4){
@@ -190,7 +190,7 @@ class Parser{
                 if(k==1 || k==2){
                     for i in 0..6{
                         var fallback=1.0;if(i==2 || i==4){fallback=c.setup.Get(i-1);}
-                        c.setup.Set(i,self.N(j,data.Param(1,i),fallback));
+                        c.setup.Set(i,self.N(j,ExportData.Param(1,i),fallback));
                         if(i==0 || k==1){c.offset.Set(i,self.N(j,offsets.Get(i),0.0));}
                     }
                 }
@@ -204,7 +204,7 @@ class Parser{
                         const to=d.Field(base,"to");
                         for dst in 0..6{
                             const op=d.Field(to,props.Get(dst));if(op<0){continue;}
-                            c.mapping.Push(new data.Mapping{src:src,dst:dst,input:self.N(base,"offset",0.0),offset:self.N(op,"offset",0.0),
+                            c.mapping.Push(new ExportData.Mapping{src:src,dst:dst,input:self.N(base,"offset",0.0),offset:self.N(op,"offset",0.0),
                                 limit:self.N(op,"max",1.0),factor:self.N(op,"scale",1.0)});
                         }
                     }
@@ -244,14 +244,14 @@ class Parser{
         for scale in [16777216,65536,256,1]{rgba.Push(((color/scale%256) as float64)/255.0);}
         return rgba;
     }
-    fn ReadKeys(j:int32,ch:data.Channel)->List<data.Key>{
-        const keys:List<data.Key> = List.New();
+    fn ReadKeys(j:int32,ch:ExportData.Channel)->List<ExportData.Key>{
+        const keys:List<ExportData.Key> = List.New();
         const d=self.d;const k=ch.kind;
         var base=0.0;if(k>=4 && k<=6){base=1.0;}
         var i=d.First(j);
         while(i>=0 && self.m.error==""){
             const time=self.N(i,"time",0.0);
-            const key=data.NewKey(time,0.0,0.0);
+            const key=ExportData.NewKey(time,0.0,0.0);
             if(k==20){
                 key.delta.Push(self.N(i,"mix",1.0));key.delta.Push(self.N(i,"softness",0.0));
                 var sign=1.0;if(d.Kind(d.Field(i,"bendPositive"))=="false"){sign= -1.0;}
@@ -259,7 +259,7 @@ class Parser{
                 for flag in ["compress","stretch"]{var on=0.0;if(self.Bool(i,flag)){on=1.0;}key.delta.Push(on);}
             }else if(k==21 || k==22){
                 var size:int32=6;if(k==22){size=3;}
-                for u in 0..size{var f=1.0;if(u==2 || u==4){f=key.delta.Get(u-1);}key.delta.Push(self.N(i,data.Param(1,u),f));}
+                for u in 0..size{var f=1.0;if(u==2 || u==4){f=key.delta.Get(u-1);}key.delta.Push(self.N(i,ExportData.Param(1,u),f));}
             }else if(k>=23 && k<=34){
                 var def=0.0;if(k==31 || k>=33){def=1.0;}key.delta.Push(self.N(i,"value",def));
             }else if(k==14){
@@ -304,8 +304,8 @@ class Parser{
         return keys;
     }
 
-    fn Deform(first:int32,mode:string)->List<data.Channel>{
-        const result:List<data.Channel> = List.New();const d=self.d;
+    fn Deform(first:int32,mode:string)->List<ExportData.Channel>{
+        const result:List<ExportData.Channel> = List.New();const d=self.d;
         var skin=d.First(first);
         while(skin>=0 && self.m.error==""){
             if(d.Kind(skin)!="key"){self.m.Fail("invalid deform skin");return result;}
@@ -318,11 +318,11 @@ class Parser{
                     const target=self.m.Resolve(self.m.skinIds.GetOr(d.Text(skin),-1),self.m.slotIds.GetOr(d.Text(slot),-1),d.Text(item));
                     var keys=item+2;if(mode=="attachments"){
                         const seq=d.Field(keys,"sequence");keys=d.Field(keys,"deform");
-                        if(seq>=0){const track=new data.Channel{target:target,kind:16,keys:List.New()};track.keys=self.ReadKeys(seq,track);
+                        if(seq>=0){const track=new ExportData.Channel{target:target,kind:16,keys:List.New()};track.keys=self.ReadKeys(seq,track);
                             result.Push(track);if(keys<0){item=d.Next(item);continue;}}
                     }
                     if(keys<0){self.m.Fail("unsupported attachment timeline");return result;}
-                    const ch=new data.Channel{target:target,kind:12,keys:List.New()};
+                    const ch=new ExportData.Channel{target:target,kind:12,keys:List.New()};
                     ch.keys=self.ReadKeys(keys,ch);result.Push(ch);item=d.Next(item);
                 }
                 slot=d.Next(slot);
@@ -331,7 +331,7 @@ class Parser{
         }
         return result;
     }
-    fn Order(first:int32,folder:int32)->data.Channel{
+    fn Order(first:int32,folder:int32)->ExportData.Channel{
         const slots:List<int32> = List.New();var count=self.m.slots.Len();
         if(folder>=0){
             var j=self.d.First(folder);
@@ -343,10 +343,10 @@ class Parser{
             count=slots.Len();
         }
         const d=self.d;var t=d.First(first);
-        const ch=new data.Channel{target:0,kind:13,keys:List.New()};if(folder>=0){ch.kind=41;}
+        const ch=new ExportData.Channel{target:0,kind:13,keys:List.New()};if(folder>=0){ch.kind=41;}
         while(t>=0 && self.m.error==""){
             if((ch.keys.Len()+1)*self.m.slots.Len()>1048576){self.m.Fail("draw order budget");return ch;}
-            const key=data.NewKey(self.N(t,"time",0.0),0.0,0.0);
+            const key=ExportData.NewKey(self.N(t,"time",0.0),0.0,0.0);
             const ids:List<int32> = List.New();const offsets:List<int32> = List.New();
             var row=d.First(d.Field(t,"offsets"));
             while(row>=0){
@@ -361,15 +361,15 @@ class Parser{
         }
         return ch;
     }
-    fn Controls(group:int32,section:string)->List<data.Channel>{
-        const out:List<data.Channel> = List.New();const d=self.d;const m=self.m;
+    fn Controls(group:int32,section:string)->List<ExportData.Channel>{
+        const out:List<ExportData.Channel> = List.New();const d=self.d;const m=self.m;
         var kind:int32=0;if(section=="transform"){kind=1;}if(section=="path" || section=="paths"){kind=2;}if(section=="physics"){kind=3;}if(section=="slider"){kind=4;}
         var row=d.First(group);
         while(row>=0 && m.error==""){
             var id=m.Named(kind,d.Text(row));if(kind==3 && d.Text(row)==""){id=m.rules.Len();}
             if(id<0){m.Fail("unknown constraint "+d.Text(row));return out;}
             if(kind<2){
-                const ch=new data.Channel{target:id,kind:20+kind,keys:List.New()};
+                const ch=new ExportData.Channel{target:id,kind:20+kind,keys:List.New()};
                 ch.keys=self.ReadKeys(row+2,ch);out.Push(ch);
             }else{
                 var prop=d.First(row+2);while(prop>=0 && m.error==""){
@@ -382,7 +382,7 @@ class Parser{
                         for n in 0..8{if(label==["inertia","strength","damping","mass","wind","gravity","mix","reset"].Get(n)){op=25+n;}}
                     }
                     if(op<0){m.Fail("unknown constraint channel "+label);return out;}
-                    const ch=new data.Channel{target:id,kind:op,keys:List.New()};ch.keys=self.ReadKeys(prop+2,ch);out.Push(ch);
+                    const ch=new ExportData.Channel{target:id,kind:op,keys:List.New()};ch.keys=self.ReadKeys(prop+2,ch);out.Push(ch);
                     prop=d.Next(prop);
                 }
             }
@@ -395,7 +395,7 @@ class Parser{
         var anim=d.First(d.Field(0,"animations"));
         while(anim>=0 && m.error==""){
             if(d.Kind(anim)!="key"){m.Fail("expected animation object");return;}
-            const clip=new data.Clip{name:d.Text(anim),duration:0.0,channels:List.New()};
+            const clip=new ExportData.Clip{name:d.Text(anim),duration:0.0,channels:List.New()};
             var group=d.First(anim+2);
             while(group>=0 && m.error==""){
                 if(d.Kind(group)!="key"){m.Fail("invalid animation group");return;}
@@ -419,7 +419,7 @@ class Parser{
                             if(op=="inherit"){k=18;}
                             if(k<0){m.Warn("timeline "+op);}
                             else{
-                                const ch=new data.Channel{target:id,kind:k,keys:List.New()};
+                                const ch=new ExportData.Channel{target:id,kind:k,keys:List.New()};
                                 ch.keys=self.ReadKeys(key+2,ch);clip.channels.Push(ch);
                             }
                             key=d.Next(key);
@@ -427,7 +427,7 @@ class Parser{
                         target=d.Next(target);
                     }
                 }else if(typeName=="events"){
-                    const ch=new data.Channel{target:0,kind:14,keys:List.New()};ch.keys=self.ReadKeys(group+2,ch);clip.channels.Push(ch);
+                    const ch=new ExportData.Channel{target:0,kind:14,keys:List.New()};ch.keys=self.ReadKeys(group+2,ch);clip.channels.Push(ch);
                 }else if(["ik","physics","transform","path","paths","slider"].Contains(typeName)){
                     const list=self.Controls(group+2,typeName);for i in 0..list.Len(){clip.channels.Push(list.Get(i));}
                 }else if(typeName=="attachments" || typeName=="deform"){
@@ -459,6 +459,6 @@ class Parser{
         self.Skins();if(m.error!=""){return;}self.Animations();
     }
 }
-pub fn Parse(text:string)->data.Model{
-    const m=data.Empty();const p=new Parser{m:m,d:doc.Read(text)};p.Load();return m;
+pub fn Parse(text:string)->ExportData.Model{
+    const m=ExportData.Empty();const p=new Parser{m:m,d:ExportDocument.Read(text)};p.Load();return m;
 }

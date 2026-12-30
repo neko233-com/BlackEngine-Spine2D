@@ -13,7 +13,7 @@
 //   * string has no `byte_at` -> chunk types are byte lists, not strings.
 //   * List index is int32: `list.Set(i as int32, v)`; builder is `List.New()`.
 
-import "Deflate.wang" as deflate;
+import "Deflate.wang" as PngDeflate;
 
 @Version("1")
 
@@ -337,7 +337,7 @@ pub fn EncodeRgbaCompressed(width: int64, height: int64, rgba: List<int64>) -> L
         }
         y += 1;
     }
-    return WrapPng(width, height, 6, deflate.ZlibCompress(filtered));
+    return WrapPng(width, height, 6, PngDeflate.ZlibCompress(filtered));
 }
 
 fn Mod256(v: int64) -> int64 {

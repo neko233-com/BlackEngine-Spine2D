@@ -1,5 +1,5 @@
-import "../../src/Spine.wang" as be;
-import "MacCore.wang" as js;
+import "../../src/Spine.wang" as SpineRuntime;
+import "MacCore.wang" as MacReference;
 @Version("1")
 fn Ref()->string{
     return r#"(()=>{
@@ -42,8 +42,8 @@ return function(cmd,raw,sheet){
 fn Compare(name:string,clip:string,kind:string)->int64{
     const dir="4.3/"+name+"/";const file=dir+name+"-pro."+kind;
     const sheet=dir+name+".atlas";
-    const p=be.Parse(Sys.FsReadByteBuf(file),kind,Sys.FsReadByteBuf(sheet).AsString());if(!p.ok){Panic(p.error);}
-    const ref=js.Empty();const jsCode=Sys.FsReadByteBuf("4.3.17/package/dist/iife/spine-core.min.js").AsString();
+    const p=SpineRuntime.Parse(Sys.FsReadByteBuf(file),kind,Sys.FsReadByteBuf(sheet).AsString());if(!p.ok){Panic(p.error);}
+    const ref=MacReference.Empty();const jsCode=Sys.FsReadByteBuf("4.3.17/package/dist/iife/spine-core.min.js").AsString();
     ref.Start(jsCode,Ref(),Sys.FsReadByteBuf(file),kind,Sys.FsReadByteBuf(sheet).AsString());
     if(ref.error!=""){Panic(ref.error);}
     const skin=p.model.skins.Get(p.layers.Get(0)).name;
@@ -51,20 +51,20 @@ fn Compare(name:string,clip:string,kind:string)->int64{
     var issues:int32=0;var desc="";var total:int64=0;var worst=0.0;var label=clip;
     for j in 0..120{
         Assert(p.Update(1));
-        const buf=ref.Frame("["+js.Quote(skin)+","+js.Quote(label)+",1]");
+        const buf=ref.Frame("["+MacReference.Quote(skin)+","+MacReference.Quote(label)+",1]");
         if(Ptr.IsNull(buf)){Panic(ref.error);}
         label="";
-        if(js.I(buf,0)!=p.triangles*3){if(issues==0){Io.Println(name+" "+ToString(j)+" indices "+ToString(js.I(buf,0))+" BE "+ToString(p.triangles*3));}issues+=1;continue;}
+        if(MacReference.I(buf,0)!=p.triangles*3){if(issues==0){Io.Println(name+" "+ToString(j)+" indices "+ToString(MacReference.I(buf,0))+" BE "+ToString(p.triangles*3));}issues+=1;continue;}
         var n:int32=2;
         for i in 0..p.count{
             const s=p.surfaces.Get(i);
             for k in 0..s.indices.Len(){
                 const at=s.indices.Get(k)*4;
                 for t in 0..4{
-                    const diff=Math.Abs(js.F(buf,n+t)-s.xyuv.Get(at+t));
-                    if(diff>worst){worst=diff;desc=ToString(j)+"/"+p.model.slots.Get(s.slot).name+"/"+ToString(t)+"/"+ToString(js.F(buf,n+t))+"/"+ToString(s.xyuv.Get(at+t));}
+                    const diff=Math.Abs(MacReference.F(buf,n+t)-s.xyuv.Get(at+t));
+                    if(diff>worst){worst=diff;desc=ToString(j)+"/"+p.model.slots.Get(s.slot).name+"/"+ToString(t)+"/"+ToString(MacReference.F(buf,n+t))+"/"+ToString(s.xyuv.Get(at+t));}
                 }
-                Assert(js.I(buf,n+4)==s.page && js.I(buf,n+5)==s.blend);
+                Assert(MacReference.I(buf,n+4)==s.page && MacReference.I(buf,n+5)==s.blend);
                 n+=6;total+=1;
             }
         }

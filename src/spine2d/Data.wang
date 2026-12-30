@@ -1,6 +1,6 @@
 // Common representation for Spine JSON and binary exports. Bone and slot
 // indices are file-local. Keys are literal strings, never JSON paths.
-import "Atlas.wang" as atlas;
+import "Atlas.wang" as DataAtlas;
 @Version("1")
 pub class Bone {
     name:string;parent:int32;mode:int32;required:bool;enabled:bool;targeted:bool;goalX:float64;goalY:float64;length:float64;inherit:int32;
@@ -203,7 +203,7 @@ pub class Model {
         if(skin<0 || skin>=self.skins.Len() || name==""){return -1;}
         return self.skins.Get(skin).items.GetOr(PieceKey(slot,name),-1);
     }
-    fn Bind(sheet:atlas.Atlas){
+    fn Bind(sheet:DataAtlas.Atlas){
         if(self.unit<=0.0){self.Fail("invalid physics reference scale");return;}
         if(self.error!=""){return;}
         if(self.bones.Len()==0 || self.slots.Len()==0 || self.skins.Len()==0 || self.pieces.Len()==0){self.Fail("empty skeleton");return;}

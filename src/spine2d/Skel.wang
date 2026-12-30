@@ -1,11 +1,11 @@
 // Spine 4.1, 4.2 and 4.3 export reader. Counts and references are checked before allocation.
 // Every section is consumed in order, including non-rendered metadata.
-import "Data.wang" as data;
-import binary;
+import "Data.wang" as SkelData;
+import Binary;
 @Version("1")
 fn Flag(value:int32,mask:int32)->bool{return value/mask%2!=0;}
 class Reader{
-    raw:bytes;pos:int32;m:data.Model;extra:bool;strings:List<string>;audio:List<bool>;version:int32;
+    raw:bytes;pos:int32;m:SkelData.Model;extra:bool;strings:List<string>;audio:List<bool>;version:int32;
     fn Bad(reason:string){self.m.Fail("skel@"+ToString(self.pos)+": "+reason);}
     fn Room(n:int32)->bool{
         if(self.m.error!=""){return false;}
@@ -18,7 +18,7 @@ class Reader{
     }
     fn Word()->int64{
         if(!self.Room(4)){return 0;}
-        const n=binary.read_be(self.raw,self.pos,4);self.pos+=4;return n;
+        const n=Binary.read_be(self.raw,self.pos,4);self.pos+=4;return n;
     }
     fn Num()->float64{
         const bits=self.Word();
@@ -117,7 +117,7 @@ class Reader{
                 }else{
                     order=self.Limit(4096);if(kind==2 || self.version==41){required=self.Byte()!=0;}
                 }
-                const c=data.Rule(kind,order,0);c.name=name;c.required=required;m.rules.Push(c);
+                const c=SkelData.Rule(kind,order,0);c.name=name;c.required=required;m.rules.Push(c);
                 if(kind==4){
                     const cfg=self.Byte();c.required=Flag(cfg,1);c.loop=Flag(cfg,2);c.additive=Flag(cfg,4);
                     c.setup.Set(7,self.Maybe(cfg,8));
@@ -164,7 +164,7 @@ class Reader{
                         for j in 0..size{
                             const dst=self.Byte();const offset=self.Num();const hi=self.Num();const scale=self.Num();
                             if(src>5 || dst>5){self.Bad("invalid transform channel");return;}
-                            c.mapping.Push(new data.Mapping{src:src,dst:dst,input:base,offset:offset,limit:hi,factor:scale});
+                            c.mapping.Push(new SkelData.Mapping{src:src,dst:dst,input:base,offset:offset,limit:hi,factor:scale});
                         }
                     }
                     const offsets=self.Byte();var mask:int32=1;
@@ -331,11 +331,11 @@ class Reader{
                     if(op==1 || op==4 || op==7){size=2;}
                     if(op==10){kind=18;}else if(op>10){self.Bad("unsupported bone channel");return;}
                 }
-                const ch=new data.Channel{target:target,kind:kind,keys:List.New()};clip.channels.Push(ch);
+                const ch=new SkelData.Channel{target:target,kind:kind,keys:List.New()};clip.channels.Push(ch);
                 if(kind!=10 && kind!=18){self.Var();}
                 for k in 0..frames{
                     if(m.error!=""){return;}
-                    const time=self.Num();const key=data.NewKey(time,0.0,0.0);
+                    const time=self.Num();const key=SkelData.NewKey(time,0.0,0.0);
                     if(kind==10){key.name=self.Ref();}else if(kind==18){key.offset=self.Byte();}
                     else{
                         if(kind==11){key.x=(self.Byte() as float64)/255.0;}
@@ -350,12 +350,12 @@ class Reader{
     }
     fn ControlKeys(id:int32,op:int32,channels:int32){
         const m=self.m;const clip=m.clips.Get(m.clips.Len()-1);
-        const ch=new data.Channel{target:id,kind:op,keys:List.New()};clip.channels.Push(ch);
+        const ch=new SkelData.Channel{target:id,kind:op,keys:List.New()};clip.channels.Push(ch);
         const n=self.Limit(65536);if(op!=32){self.Var();}
         for j in 0..n{
             if(m.error!=""){return;}
             var flags:int32=0;if(op==20 && self.version!=41){flags=self.Byte();}
-            const key=data.NewKey(self.Num(),0.0,0.0);
+            const key=SkelData.NewKey(self.Num(),0.0,0.0);
             if(op==20 && self.version!=41){
                 var mix=0.0;if(Flag(flags,1)){mix=1.0;if(Flag(flags,2)){mix=self.Num();}}
                 key.delta.Push(mix);key.delta.Push(self.Maybe(flags,4));
@@ -418,16 +418,16 @@ class Reader{
                 for c in 0..count{
                     const label=self.Ref();const op=self.Byte();const n=self.Limit(65536);
                     if(op==1){
-                        const seq=new data.Channel{target:m.Resolve(skin,slot,label),kind:16,keys:List.New()};
-                        for j in 0..n{const time=self.Num();const bits=self.Word();const key=data.NewKey(time,(bits/16) as float64,self.Num());key.offset=(bits%16) as int32;seq.keys.Push(key);}
+                        const seq=new SkelData.Channel{target:m.Resolve(skin,slot,label),kind:16,keys:List.New()};
+                        for j in 0..n{const time=self.Num();const bits=self.Word();const key=SkelData.NewKey(time,(bits/16) as float64,self.Num());key.offset=(bits%16) as int32;seq.keys.Push(key);}
                         clip.channels.Push(seq);continue;
                     }
                     if(op!=0){self.Bad("invalid attachment timeline");return;}
-                    const ch=new data.Channel{target:m.Resolve(skin,slot,label),kind:12,keys:List.New()};
+                    const ch=new SkelData.Channel{target:m.Resolve(skin,slot,label),kind:12,keys:List.New()};
                     clip.channels.Push(ch);
                     self.Var();var t=self.Num();
                     for j in 0..n{
-                        const key=data.NewKey(t,0.0,0.0);ch.keys.Push(key);
+                        const key=SkelData.NewKey(t,0.0,0.0);ch.keys.Push(key);
                         const length=self.Limit(524288);
                         if(length>0){
                             key.offset=self.Limit(524288);
@@ -441,9 +441,9 @@ class Reader{
         }
         const orders=self.Limit(65536);
         if(orders>0 && m.slots.Len()*orders>1048576){self.Bad("draw order budget");return;}
-        const order=new data.Channel{target:0,kind:13,keys:List.New()};
+        const order=new SkelData.Channel{target:0,kind:13,keys:List.New()};
         for i in 0..orders{
-            const key=data.NewKey(self.Num(),0.0,0.0);
+            const key=SkelData.NewKey(self.Num(),0.0,0.0);
             const ids:List<int32> = List.New();const offsets:List<int32> = List.New();
             const n=self.Limit(4096);
             for j in 0..n{
@@ -462,9 +462,9 @@ class Reader{
                 const slots:List<int32> = List.New();const size=self.Limit(m.slots.Len());
                 for k in 0..size{const id=self.Limit(m.slots.Len()-1);if(slots.Contains(id)){self.Bad("duplicate folder slot");return;}slots.Push(id);}
                 const frames=self.Limit(65536);if(size*frames>1048576){self.Bad("folder order budget");return;}
-                const ch=new data.Channel{kind:41,target:0,keys:List.New()};
+                const ch=new SkelData.Channel{kind:41,target:0,keys:List.New()};
                 for k in 0..frames{
-                    const key=data.NewKey(self.Num(),0.0,0.0);for k in 0..slots.Len(){key.folder.Push(slots.Get(k));}
+                    const key=SkelData.NewKey(self.Num(),0.0,0.0);for k in 0..slots.Len(){key.folder.Push(slots.Get(k));}
                     const count=self.Limit(size);const ids:List<int32> = List.New();const offsets:List<int32> = List.New();
                     for j in 0..count{
                         ids.Push(self.Limit(size-1));var move=self.Var();if(move>=2147483648){move-=4294967296;}
@@ -476,12 +476,12 @@ class Reader{
                 clip.channels.Push(ch);
             }
         }
-        const events=self.Limit(65536);const event=new data.Channel{target:0,kind:14,keys:List.New()};
+        const events=self.Limit(65536);const event=new SkelData.Channel{target:0,kind:14,keys:List.New()};
         for i in 0..events{
             const time=self.Num();const idx=self.Limit(self.audio.Len()-1);
             if(m.error!=""){return;}
             const bits=self.Var();var num=bits/2;if(bits%2==1){num= -num-1;}
-            const key=data.NewKey(time,num as float64,self.Num());key.name=m.eventNames.Get(idx);
+            const key=SkelData.NewKey(time,num as float64,self.Num());key.name=m.eventNames.Get(idx);
             key.text=m.eventDefaults.Get(idx);key.sound=m.audio.Get(idx);
             if(self.version==41){if(self.Byte()!=0){key.text=self.Str();}}
             else if(self.Room(1) && self.raw[self.pos]!=0){key.text=self.Str();}else{self.Skip(1);}
@@ -505,7 +505,7 @@ class Reader{
         for i in 0..count{
             if(self.m.error!=""){return;}
             const name=self.Str();self.Var();
-            self.m.clips.Push(new data.Clip{name:name,duration:0.0,channels:List.New()});
+            self.m.clips.Push(new SkelData.Clip{name:name,duration:0.0,channels:List.New()});
             self.Channels(true);self.Channels(false);self.Auxiliary();
             if(self.version==43 && self.extra){self.Skip(4);}
         }
@@ -515,8 +515,8 @@ class Reader{
         if(self.pos!=self.raw.Len()){self.Bad("trailing data");}
     }
 }
-pub fn Parse(raw:bytes)->data.Model{
-    const m=data.Empty();if(raw.Len()>16777216){m.Fail("binary too large");return m;}
+pub fn Parse(raw:bytes)->SkelData.Model{
+    const m=SkelData.Empty();if(raw.Len()>16777216){m.Fail("binary too large");return m;}
     const r=new Reader{m:m,raw:raw,pos:0,extra:false,strings:List.New(),audio:List.New(),version:0};
     r.Load();return m;
 }

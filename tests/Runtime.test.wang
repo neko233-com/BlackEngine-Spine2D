@@ -1,6 +1,6 @@
-import "../src/Spine.wang" as spine;
-import "../src/spine2d/Atlas.wang" as atlas;
-import "../src/spine2d/Skel.wang" as skel;
+import "../src/Spine.wang" as SpineRuntime;
+import "../src/spine2d/Atlas.wang" as RuntimeAtlas;
+import "../src/spine2d/Skel.wang" as RuntimeSkel;
 @Version("1")
 fn Page()->string{
     return "wardrobe.png\nsize: 32,32\ncap\nbounds: 3,4,6,12\noffsets: 2,1,10,14\nrotate: 90\nlip\nbounds: 17,3,7,9\n\nface.png\nsize: 16,16\npma: true\nopen\nrotate: false\nxy: 1, 2\nsize: 8, 6\norig: 8, 6\noffset: 0,0\n";
@@ -19,19 +19,19 @@ fn Sample()->string{
 }
 @Test
 fn AtlasBoundsAndPaths(){
-    const page=atlas.Parse(Page());
+    const page=RuntimeAtlas.Parse(Page());
     AssertEq(page.error,"");AssertEq(page.pages.Len(),2);Assert(page.pages.Get(1).pma);
     AssertEq(page.regions.Get(0).rotation,90);
-    Assert(atlas.Parse(Page().Replace("wardrobe.png","../foreign.png")).error!="");
-    Assert(atlas.Parse(Page().Replace("3,4,6,12","27,4,6,12")).error!="");
-    Assert(atlas.Parse(Page().Replace("rotate: 90","rotate: 60")).error!="");
-    Assert(atlas.Parse(Page().Replace("open\n","lip\n")).error!="");
-    Assert(!atlas.Relative("D:/outside.png") && !atlas.Relative("/outside.png"));
+    Assert(RuntimeAtlas.Parse(Page().Replace("wardrobe.png","../foreign.png")).error!="");
+    Assert(RuntimeAtlas.Parse(Page().Replace("3,4,6,12","27,4,6,12")).error!="");
+    Assert(RuntimeAtlas.Parse(Page().Replace("rotate: 90","rotate: 60")).error!="");
+    Assert(RuntimeAtlas.Parse(Page().Replace("open\n","lip\n")).error!="");
+    Assert(!RuntimeAtlas.Relative("D:/outside.png") && !RuntimeAtlas.Relative("/outside.png"));
 }
 @Test
 fn IndependentPosesAndWardrobe(){
-    const a=spine.Parse(Sample().AsBytes(),"json",Page());
-    const b=spine.Parse(Sample().AsBytes(),"json",Page());
+    const a=SpineRuntime.Parse(Sample().AsBytes(),"json",Page());
+    const b=SpineRuntime.Parse(Sample().AsBytes(),"json",Page());
     if(!a.ok){Panic(a.error);}
     Assert(a.Play("walk.loop",true) && a.Update(30));
     Assert(Math.Abs(a.model.bones.Get(0).tx-5.0)<0.001);
@@ -49,7 +49,7 @@ fn IndependentPosesAndWardrobe(){
 }
 @Test
 fn MouthFollowsVoiceAndReleases(){
-    const a=spine.Parse(Sample().AsBytes(),"json",Page());
+    const a=SpineRuntime.Parse(Sample().AsBytes(),"json",Page());
     Assert(a.BindMouth("lips","shut","smile") && a.BindJaw("jaw",3.0));
     Assert(!a.PCM16("AA".AsBytes(),0,2,2) && !a.Voice(-0.2));
     Assert(a.PCM16("AAAA".AsBytes(),0,4,2) && a.Update(3));Assert(a.level>0.9);
@@ -59,15 +59,15 @@ fn MouthFollowsVoiceAndReleases(){
 }
 @Test
 fn CorruptFilesDoNotProduceAnActor(){
-    Assert(!spine.Parse(r#"{}"#.AsBytes(),"json",Page()).ok);
-    Assert(!spine.Parse(Sample().Replace("4.2.22","3.7.4").AsBytes(),"json",Page()).ok);
-    Assert(!spine.Parse(Sample().Replace("cap","missing").AsBytes(),"json",Page()).ok);
-    Assert(!spine.Parse(Sample().Replace("parent\":\"root","parent\":\"missing").AsBytes(),"json",Page()).ok);
-    Assert(skel.Parse(Bytes.New(0)).error!="");
+    Assert(!SpineRuntime.Parse(r#"{}"#.AsBytes(),"json",Page()).ok);
+    Assert(!SpineRuntime.Parse(Sample().Replace("4.2.22","3.7.4").AsBytes(),"json",Page()).ok);
+    Assert(!SpineRuntime.Parse(Sample().Replace("cap","missing").AsBytes(),"json",Page()).ok);
+    Assert(!SpineRuntime.Parse(Sample().Replace("parent\":\"root","parent\":\"missing").AsBytes(),"json",Page()).ok);
+    Assert(RuntimeSkel.Parse(Bytes.New(0)).error!="");
     const broken=Bytes.New(18);for i in 8..13{broken[i]=255;}
-    Assert(skel.Parse(broken).error!="");
+    Assert(RuntimeSkel.Parse(broken).error!="");
     const header="12345678!4.2.22".AsBytes();header[8]=7;
-    for i in 0..header.Len(){Assert(skel.Parse(header.Slice(0,i)).error!="");}
+    for i in 0..header.Len(){Assert(RuntimeSkel.Parse(header.Slice(0,i)).error!="");}
 }
 @Test
 fn DrawOrderAndSparseDeform(){
@@ -77,12 +77,12 @@ fn DrawOrderAndSparseDeform(){
     "skins":[{"name":"default","attachments":{"coat":{"cloth":{"type":"mesh","uvs":[0,0,1,0,1,1],"triangles":[0,1,2],"vertices":[1,1,12,1,12,10]}},"pin":{"button":{"width":8,"height":8}}}}],
     "animations":{"turn":{"attachments":{"default":{"coat":{"cloth":{"deform":[{"vertices":[0,0]},{"time":1,"vertices":[8,0]}]}}}},
     "drawOrder":[{"time":0.2,"offsets":[{"slot":"coat","offset":1}]}]}}}"#;
-    const a=spine.Parse(raw.AsBytes(),"json",page);
+    const a=SpineRuntime.Parse(raw.AsBytes(),"json",page);
     if(!a.ok){Panic(a.error);}
     Assert(a.Play("turn",false) && a.Update(30));
     AssertEq(a.surfaces.Get(1).slot,0);Assert(Math.Abs(a.surfaces.Get(1).xyuv.Get(0)-5.0)<0.000001);
     a.Stop();Assert(a.Update(0));AssertEq(a.surfaces.Get(0).slot,0);Assert(Math.Abs(a.surfaces.Get(0).xyuv.Get(0)-1.0)<0.000001);
-    Assert(!spine.Parse(raw.Replace("offset\":1","offset\":3").AsBytes(),"json",page).ok);
+    Assert(!SpineRuntime.Parse(raw.Replace("offset\":1","offset\":3").AsBytes(),"json",page).ok);
 }
 
 fn PhysicsRig()->string{
@@ -95,7 +95,7 @@ fn PhysicsRig()->string{
 }
 @Test
 fn PurePhysicsAndTracks(){
-    const a=spine.Parse(PhysicsRig().AsBytes(),"json",Page());const b=spine.Parse(PhysicsRig().AsBytes(),"json",Page());
+    const a=SpineRuntime.Parse(PhysicsRig().AsBytes(),"json",Page());const b=SpineRuntime.Parse(PhysicsRig().AsBytes(),"json",Page());
     Assert(a.ok && b.ok && a.physics && Json.Len(a.constraints)==1);
     Assert(a.Play("idle",true) && b.Play("idle",true));
     Assert(a.Update(30));for k in 0..30{Assert(b.Update(1));}
@@ -111,7 +111,7 @@ fn PurePhysicsAndTracks(){
     Assert(a.Target("root",50.0,70.0) && a.Update(0) && a.model.bones.Get(0).tx==50.0);
     Assert(a.ReleaseTarget("root") && a.Update(0) && a.model.bones.Get(0).tx==0.0);
     a.Close();Assert(!a.Update(1));
-    Assert(!spine.Parse(PhysicsRig().Replace("\"fps\":30","\"fps\":0").AsBytes(),"json",Page()).ok);
+    Assert(!SpineRuntime.Parse(PhysicsRig().Replace("\"fps\":30","\"fps\":0").AsBytes(),"json",Page()).ok);
 }
 @Test
 fn ClipCoverageAndEndSlot(){
@@ -119,7 +119,7 @@ fn ClipCoverageAndEndSlot(){
     "slots":[{"name":"mask","bone":"root","attachment":"half"},{"name":"front","bone":"root","attachment":"lip"},{"name":"back","bone":"root","attachment":"lip"}],
     "skins":[{"name":"default","attachments":{"mask":{"half":{"type":"clipping","end":"front","vertexCount":4,"vertices":[-8,-8,-8,8,0,8,0,-8]}},
     "front":{"lip":{"width":8,"height":8}},"back":{"lip":{"width":8,"height":8}}}}]}"#;
-    const p=spine.Parse(raw.AsBytes(),"json",Page());Assert(p.ok && p.count==2);
+    const p=SpineRuntime.Parse(raw.AsBytes(),"json",Page());Assert(p.ok && p.count==2);
     const first=p.surfaces.Get(0);const second=p.surfaces.Get(1);
     for i in 0..(first.xyuv.Len()/4){Assert(first.xyuv.Get(i*4)<=0.00001);}
     Assert(second.xyuv.Get(8)>3.99);

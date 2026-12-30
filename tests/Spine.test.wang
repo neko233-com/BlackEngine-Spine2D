@@ -760,6 +760,11 @@ fn preview_pixel_regression() {
     const pb = Spine.RenderPreviewBaked(bp, a.sheet, 64, 48);
     Assert(pb.ok);
     AssertEq(pb.hash, p1.hash);
+    // Frozen independent native pixel/hash baseline before scalar tint packing.
+    AssertEq(p0a.hash, -7271577037284972);
+    AssertEq(p1.hash, 4167415020081043);
+    AssertEq(p0a.pixels, 512);
+    AssertEq(p1.pixels, 511);
     Assert(!Spine.RenderPreviewBaked(Spine.NewBakedPlayer(a.skel, Spine.Bake(a.skel, "nope", 10.0, false)), a.sheet, 64, 48).ok);
 }
 

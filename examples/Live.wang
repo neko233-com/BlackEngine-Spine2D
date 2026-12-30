@@ -1,4 +1,4 @@
-import "../src/Spine.wang" as spine2d;
+import "../src/Spine.wang" as SpineRuntime;
 @Version("1")
 fn main(){
     const atlas="actor.png\nsize:64,64\nflag\nbounds:0,0,20,10";
@@ -10,7 +10,7 @@ fn main(){
       "skins":[{"name":"default","attachments":{"banner":{"flag":{"width":20,"height":10}}}}],
       "animations":{"idle":{"bones":{"root":{"translatey":[{},{"time":0.5,"value":8},{"time":1}]}}}}
     }"#;
-    const actor=spine2d.ParseJson(model,atlas);
+    const actor=SpineRuntime.ParseJson(model,atlas);
     if(!actor.ok){Panic(actor.error);}
     Assert(actor.Play("idle",true) && actor.Constraint(0,"wind",0.4));
     for i in 0..120{

@@ -1,7 +1,7 @@
 // Test-only Apple JavaScriptCore reference context. Only the immutable API bridge and
 // pinned official module are evaluated. Skeletons and commands are values.
-import os;
-import binary;
+import OperatingSystem;
+import Binary;
 @Version("1")
 
 pub fn F(p:ptr,i:int32)->float64{return Math.Float32FromBits(Ptr.LoadI32(Ptr.Add(p,i*4)) as uint32);}
@@ -75,7 +75,7 @@ pub class Context{
     fn Start(source:string,adapter:string,raw:bytes,kind:string,sheet:string)->string{
         self.version=Version(source);
         if(self.version==""){self.error="unrecognized Spine Runtime digest";return "";}
-        if(os.platform()!="macos"){self.error="official Spine backend requires macOS";return "";}
+        if(OperatingSystem.platform()!="macos"){self.error="official Spine backend requires macOS";return "";}
         self.vm=Ptr.CallPtr(Api("JSGlobalContextCreate"),0);
         if(Ptr.IsNull(self.vm)){self.error="JavaScriptCore unavailable";return "";}
         self.invoke=Api("JSObjectCallAsFunction");self.array=Api("JSObjectGetTypedArrayBytesPtr");
@@ -95,8 +95,8 @@ pub class Context{
             const p=Ptr.CallPtr(self.array,self.vm,input,self.exception);
             if(!self.Check(p)){Ptr.CallVoid(Api("JSValueUnprotect"),self.vm,input);return "";}
             var i:int32=0;
-            while(i+4<=raw.Len()){Ptr.StoreI32(Ptr.Add(p,i),binary.read_le(raw,i,4));i+=4;}
-            if(i<raw.Len()){i=raw.Len()-4;Ptr.StoreI32(Ptr.Add(p,i),binary.read_le(raw,i,4));}
+            while(i+4<=raw.Len()){Ptr.StoreI32(Ptr.Add(p,i),Binary.read_le(raw,i,4));i+=4;}
+            if(i<raw.Len()){i=raw.Len()-4;Ptr.StoreI32(Ptr.Add(p,i),Binary.read_le(raw,i,4));}
         }
         const atlas=self.Value(sheet);Ptr.CallVoid(Api("JSValueProtect"),self.vm,atlas);
         Ptr.StorePtr(Ptr.Add(self.args,8),input);Ptr.StorePtr(Ptr.Add(self.args,16),atlas);

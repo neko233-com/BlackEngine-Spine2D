@@ -10,12 +10,12 @@ Spine = { path = "../BlackEngine-Spine2D" }
 ```wang
 import Spine;
 
-let asset = Spine.LoadAsset(json_text, atlas_text);
-let player = Spine.NewPlayer(asset.skel);
+const asset = Spine.LoadAsset(json_text, atlas_text);
+const player = Spine.NewPlayer(asset.skel);
 Spine.Play(player, "walk", true);
 Spine.Tick(player, 0.016);
 Spine.Collect(player, asset.sheet);
-let batch = Spine.Batch(player);
+const batch = Spine.Batch(player);
 ```
 
 ## 功能

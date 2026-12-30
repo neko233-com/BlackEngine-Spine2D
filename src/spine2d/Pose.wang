@@ -1,5 +1,5 @@
 // Fixed-time sampling and CPU skinning in Spine's Y-up world.
-import "Data.wang" as data;
+import "Data.wang" as PoseData;
 @Version("1")
 fn Rad(a:float64)->float64{return a*(3.1415927/180.0);}
 fn Deg(a:float64)->float64{return a*(180.0/3.1415927);}
@@ -11,7 +11,7 @@ fn Clamp(x:float64,lo:float64,hi:float64)->float64{if(x<lo){return lo;}if(x>hi){
 fn Cubic(a:float64,b:float64,c:float64,d:float64,x:float64)->float64{
     const t=1.0-x;return t*t*t*a+3.0*t*t*x*b+3.0*t*x*x*c+x*x*x*d;
 }
-fn Interpolate(a:data.Key,b:data.Key,t:float64,start:float64,stop:float64,off:int32)->float64{
+fn Interpolate(a:PoseData.Key,b:PoseData.Key,t:float64,start:float64,stop:float64,off:int32)->float64{
     if(a.step || t<=a.t){return start;}
     if(t>=b.t || b.t<=a.t){return stop;}
     if(a.curve.Len()<off+4){return start+(stop-start)*(t-a.t)/(b.t-a.t);}
@@ -29,7 +29,7 @@ fn Interpolate(a:data.Key,b:data.Key,t:float64,start:float64,stop:float64,off:in
     if(b.t<=x){return stop;}
     return y+(stop-y)*(t-x)/(b.t-x);
 }
-fn Between(a:data.Key,b:data.Key,t:float64,axis:int32)->float64{
+fn Between(a:PoseData.Key,b:PoseData.Key,t:float64,axis:int32)->float64{
     if(axis==2){return Interpolate(a,b,t,0.0,1.0,0);}
     if(axis==1){return Interpolate(a,b,t,a.y,b.y,4);}
     return Interpolate(a,b,t,a.x,b.x,0);
@@ -38,7 +38,7 @@ pub class Solver{
     spans:List<float64>;segments:List<float64>;position:List<float64>;distance:List<float64>;
     rotation:List<Map<int32,float64>>;lane:int32;incoming:int32;fade:float64;additive:bool;physics:bool;advance:bool;clock:float64;previous:float64;
 
-    m:data.Model;
+    m:PoseData.Model;
     active:List<int32>;
     px:List<float64>;py:List<float64>;order:List<int32>;deformed:List<int32>;
     fn Reset(){

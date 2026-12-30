@@ -1,4 +1,4 @@
-import "../src/Spine.wang" as spine;
+import "../src/Spine.wang" as SpineRuntime;
 @Version("1")
 fn Atlas()->string{return "a.png\nsize:64,64\nbody\nbounds:0,0,20,20\nmark\nbounds:20,0,12,12\n\nb.png\nsize:32,32\ncap\nbounds:0,0,8,8\n";}
 fn Model()->string{
@@ -20,13 +20,13 @@ fn Model()->string{
       }
     }"#;
 }
-fn NewRig()->spine.Rig{
-    const a=spine.ParseJson(Model(),Atlas());
+fn NewRig()->SpineRuntime.Rig{
+    const a=SpineRuntime.ParseJson(Model(),Atlas());
     if(!a.ok){Panic(a.error);}
     return a;
 }
 // Independent software expansion of the public GPU buffer contract.
-fn Compare(a:spine.Rig,b:spine.Rig){
+fn Compare(a:SpineRuntime.Rig,b:SpineRuntime.Rig){
     const g=a.gpu;
     Assert(g.ready && a.count==0 && b.count==3 && g.indices.Len()==b.triangles*3);
     var cursor:int32=0;
@@ -87,7 +87,7 @@ fn UnsupportedLayoutKeepsAllWeights(){
     var influences="17";
     for i in 0..17{influences+=",0,0,0,0.058823529411764705";}
     const raw=Model().Replace("2,0,0,0,0.25,1,1,0,0.75",influences);
-    const rig=spine.ParseJson(raw,Atlas());
+    const rig=SpineRuntime.ParseJson(raw,Atlas());
     Assert(rig.ok && rig.UpdateGpu(1) && !rig.gpu.ready && rig.gpu.fallbacks==1);
     Assert(rig.gpu.reason=="more than 16 weights per vertex" && rig.triangles==5);
 }

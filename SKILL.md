@@ -1,0 +1,11 @@
+---
+name: blackengine-spine2d
+description: Work on the independent Wang Spine2D runtime, pure pose, animation, CPU surfaces, and GPU data protocol.
+---
+
+Use the official Wang 1.0.11 compiler, CWANG=0. Package entry is `src/Spine.wang`; use the adjacent Wang and BlackEngine >=0.5.0 declarations. Consumer aliases are PascalCase and installed Git source must use an exact checked commit and generated lock. Never substitute an old compiler.
+
+- Prefer one independent `Rig` per character; parse with ParseJson/ParseSkel, advance integer fixed steps, read only current valid surface range. Use UpdateGpu only with its explicit readiness and host capability checks; CPU fallback remains separate.
+- The runtime does not own host texture/graphics context, files, or clocks. Do not claim actual GPU/device or reference parity from pure data tests.
+- Preserve the signed four-channel tint packing and golden pixel tests in the private software rasterizer. Limit the scalar-call arity; do not add hidden allocations.
+- Verify changed scope with strict ownership and actual Source, WBC, native test modes; the independent synthetic inventory is Spine14, Runtime7, Gpu4. Optional third-party fixtures and physical devices require explicit approval.

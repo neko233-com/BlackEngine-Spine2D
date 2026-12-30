@@ -1,7 +1,7 @@
 // Frame oracle: this test runs outside the engine and never ships with a game.
 // Every animation gets a fresh state on both sides and is sampled through wrap.
-import "../../src/Spine.wang" as be;
-import "MacCore.wang" as ref;
+import "../../src/Spine.wang" as SpineRuntime;
+import "MacCore.wang" as MacReference;
 @Version("1")
 fn Ref()->string{
     return r#"(()=>{
@@ -41,9 +41,9 @@ fn Single(ver:string,f:string,clip:string,kind:string,frames:int32,trace:string)
     const key=f.Split("/");const asset=key.Get(0);const dir=ver.Substr(0,3)+"/"+asset+"/";
     var base=dir+asset+"-pro.";if(f=="cloud-pot"){base=dir+f+".";}if(key.Len()==2){base=dir+key.Get(1)+".";}
     const raw=Sys.FsReadByteBuf(base+kind);const txt=Sys.FsReadByteBuf(dir+asset+".atlas").AsString();
-    const p=be.Parse(raw,kind,txt);
+    const p=SpineRuntime.Parse(raw,kind,txt);
     if(!p.ok){Panic(p.error);}
-    const ctx=ref.Empty();
+    const ctx=MacReference.Empty();
     ctx.Start(Sys.FsReadByteBuf(ver+"/package/dist/iife/spine-core.min.js").AsString(),Ref(),raw,kind,txt);
     if(ctx.error!=""){Panic(ctx.error);}
     const skin=p.model.skins.Get(p.layers.Get(0)).name;
@@ -54,7 +54,7 @@ fn Single(ver:string,f:string,clip:string,kind:string,frames:int32,trace:string)
     if(steps<=0){steps=(length*60.0) as int32+3;if(steps<61){steps=61;}}
     for t in 0..steps{
         var msg="[]";var dt:int64=1;
-        if(t==0){dt=0;msg="["+ref.Quote(skin)+","+ref.Quote(clip)+"]";}
+        if(t==0){dt=0;msg="["+MacReference.Quote(skin)+","+MacReference.Quote(clip)+"]";}
         if(t==24 && trace=="fade"){msg="[\"fade\"]";Assert(p.Mix("run","idle",0.35) && p.Play("idle",true));}
         if(!p.Update(dt)){Panic(p.error);}
         const ptr1=ctx.Frame(msg);if(Ptr.IsNull(ptr1)){Panic(ctx.error);}
@@ -90,7 +90,7 @@ fn main(){
             const key=f.Split("/");if(key.Len()==2 && v!="4.3.17"){continue;}
             const asset=key.Get(0);const dir=v.Substr(0,3)+"/"+asset+"/";
             var base=dir+asset+"-pro.";if(f=="cloud-pot"){base=dir+f+".";}if(key.Len()==2){base=dir+key.Get(1)+".";}
-            const holder=be.Parse(Sys.FsReadByteBuf(base+"json"),"json",Sys.FsReadByteBuf(dir+asset+".atlas").AsString());
+            const holder=SpineRuntime.Parse(Sys.FsReadByteBuf(base+"json"),"json",Sys.FsReadByteBuf(dir+asset+".atlas").AsString());
             Assert(holder.ok && holder.model.clips.Len()>0 && holder.model.warnings.Len()==0);
             for k in 0..holder.model.clips.Len(){
                 const name=holder.model.clips.Get(k).name;

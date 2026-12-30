@@ -1,7 +1,7 @@
 // Standalone macOS GPU oracle. A float framebuffer captures one
 // world-space position and one UV per source vertex, before rasterization.
-import "../../src/Spine.wang" as spine;
-import os;
+import "../../src/Spine.wang" as SpineRuntime;
+import OperatingSystem;
 @Version("1")
 fn GL(name:string)->ptr{
     const p=Ptr.Resolve("/System/Library/Frameworks/OpenGL.framework/OpenGL",name);
@@ -32,7 +32,7 @@ fn Name(program:int64,key:string)->int64{
     const name=Ptr.ToCstr(key);const id=Ptr.CallI32(GL("glGetUniformLocation"),program,name);Ptr.Free(name);Assert(id>=0);return id;
 }
 fn Program(cell:ptr)->int64{
-    const v=Shader(35633,"#version 120\n"+spine.SkinningGLSL()+r#"
+    const v=Shader(35633,"#version 120\n"+SpineRuntime.SkinningGLSL()+r#"
 varying vec4 result;
 void main(){
     result=vec4(skin(),binding.zw);
@@ -63,7 +63,7 @@ fn Check(model:string,clip:string,kind:string,cell:ptr,program:int64)->int64{
     const path="4.3/"+model+"/"+model;
     const raw=Sys.FsReadByteBuf(path+"-pro."+kind);
     const sheet=Sys.FsReadByteBuf(path+".atlas").AsString();
-    const rig=spine.Parse(raw,kind,sheet);const cpu=spine.Parse(raw,kind,sheet);
+    const rig=SpineRuntime.Parse(raw,kind,sheet);const cpu=SpineRuntime.Parse(raw,kind,sheet);
     Assert(rig.Play(clip,true) && cpu.Play(clip,true));Assert(rig.ResetPhysics() && cpu.ResetPhysics());
     Assert(rig.UpdateGpu(0) && cpu.Update(0));
     const ids=Ptr.Add(cell,64);const output=Ptr.Add(cell,80);
@@ -121,7 +121,7 @@ fn Check(model:string,clip:string,kind:string,cell:ptr,program:int64)->int64{
     Ptr.Free(data);Ptr.Free(vertices);Ptr.Free(pixels);rig.Close();cpu.Close();return samples;
 }
 fn main(){
-    if(os.platform()!="macos"){Panic("GPU readback requires macOS");}
+    if(OperatingSystem.platform()!="macos"){Panic("GPU readback requires macOS");}
     const cell=Ptr.Alloc(2048);const context=Context(cell);
     Io.Println(Ptr.ReadCstr(Ptr.CallPtr(GL("glGetString"),7937)));
     const program=Program(cell);var samples:int64=0;
