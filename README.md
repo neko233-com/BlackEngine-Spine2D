@@ -8,7 +8,7 @@
 
 ```toml
 [dependencies]
-Spine2D = { git_package = { origin = "https://github.com/neko233-com/BlackEngine-Spine2D", branch = "main" } }
+Spine2D = { git = "https://github.com/neko233-com/BlackEngine-Spine2D", tag = "v1.1.0" }
 ```
 
 ```wang
@@ -37,6 +37,8 @@ JSON 用 `ParseJson(text, sheet)`。每个角色调用一次解析，分别持�
 调用 `UpdateGpu(ticks)` 后先检查返回值，再检查 `rig.gpu.ready`。为真时宿主使用 [GPU 数据约定](docs/GPU.md) 和 `SkinningGLSL()`，为假时使用同一帧已生成的 CPU 网格，并可通过 `rig.gpu.reason` 了解原因。宿主缺少浮点纹理或顶点纹理采样能力时直接用 `Update`。需要同一时刻的 CPU 数据可调用 `CpuMesh()`，不要重复推进时钟。
 
 ## 自测
+
+1.1.0 是独立纯运行时源包版本；不代表 BlackEngine 引擎整体发布或物理 GPU 验收。发布前已用官方 1.0.11 从独立 Git 消费项目安装精确 338f2d4 源码阶段，生成 v3 锁，严格所有权无诊断，现有公开 API 14 项在 Source/WBC/native 各通过。安装标签版本同样要求精确完整提交，不使用浮动依赖。
 
 使用经过官方发行校验的 Wang 1.0.11，CWANG=0。先核对 `wang version` 输出 `wang 1.0.11`。在仓库根目录，仅运行自包含测试，不下载第三方素材：
 

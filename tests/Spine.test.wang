@@ -62,7 +62,7 @@ fn Asset() -> Spine.Asset {
 
 @Test
 fn constants_and_version() {
-    AssertEq(Spine.Version(), "1.0.0");
+    AssertEq(Spine.Version(), "1.1.0");
     AssertEq(Spine.TrackCount(), 8);
     AssertEq(Spine.MaxEvents(), 64);
     AssertEq(Spine.MaxQueuePerTrack(), 8);

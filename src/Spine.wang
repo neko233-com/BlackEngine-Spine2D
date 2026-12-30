@@ -23,7 +23,7 @@ const WHITE: int64 = 4294967295;
 const OVERRIDE_SKIN: string = "@sdk_override";
 
 pub fn Version() -> string {
-    return "1.0.0";
+    return "1.1.0";
 }
 
 pub fn TrackCount() -> int64 {

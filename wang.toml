@@ -1,4 +1,4 @@
 [package]
 name = "BlackEngine-Spine2D"
-version = "1.0.0"
+version = "1.1.0"
 entry = "src/Spine.wang"
