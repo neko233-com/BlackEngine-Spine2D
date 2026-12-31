@@ -2226,3 +2226,119 @@ pub fn ParseJson(text:string,atlas_text:string)->Rig{return Parse(text.AsBytes()
 pub fn ParseSkel(binary:bytes,atlas_text:string)->Rig{return Parse(binary,"skel",atlas_text);}
 pub fn ParseAtlas(text:string)->SpineAtlas.Atlas{return SpineAtlas.Parse(text);}
 pub fn Relative(path:string)->bool{return SpineAtlas.Relative(path);}
+
+// Optional shared pose-page planner. Pure host data, no device or texture
+// ownership. Actor order is painter order; layout interning is geometry only.
+pub class SharedPoseLayout {
+    Vertices:List<float64>;Weights:List<float64>;Indices:List<int32>;Runs:List<DrawRun>;
+    WeightRows:int32;PaletteRows:int32;
+}
+pub class SharedPoseActor {
+    Layout:int32;PoseTexel:int32;Rows:int32;TranslateX:float64;TranslateY:float64;Fallback:bool;
+}
+pub class SharedPosePageResult {
+    Ok:bool;Rows:int32;StaticScalars:int64;CompareCharge:int64;
+    Layouts:List<SharedPoseLayout>;Actors:List<SharedPoseActor>;Palette:List<float64>;
+}
+fn SharedFinite(v:float64)->bool{return v==v&&v>= -1000000.0&&v<=1000000.0;}
+fn SharedOrdinal(v:float64,cap:int32)->bool{
+    if(!SharedFinite(v)||v<0.0||v>=cap as float64){return false;}return ((v as int32) as float64)==v;
+}
+fn SharedCopyFloats(a:List<float64>)->List<float64>{
+    const out:List<float64> = List.New();for i in 0..a.Len(){out.Push(a.Get(i));}return out;
+}
+fn SharedCopyInts(a:List<int32>)->List<int32>{
+    const out:List<int32> = List.New();for i in 0..a.Len(){out.Push(a.Get(i));}return out;
+}
+fn SharedCopyRuns(a:List<DrawRun>)->List<DrawRun>{
+    const out:List<DrawRun> = List.New();for i in 0..a.Len(){const r=a.Get(i);out.Push(new DrawRun{page:r.page,blend:r.blend,first:r.first,count:r.count});}return out;
+}
+fn SharedEqual(a:SharedPoseLayout,b:LivePacket)->bool{
+    if(a.WeightRows!=b.weight_rows||a.PaletteRows!=b.palette_rows||a.Vertices.Len()!=b.vertices.Len()||a.Weights.Len()!=b.weights.Len()||a.Indices.Len()!=b.indices.Len()||a.Runs.Len()!=b.runs.Len()){return false;}
+    for i in 0..a.Vertices.Len(){if(a.Vertices.Get(i)!=b.vertices.Get(i)){return false;}}
+    for i in 0..a.Weights.Len(){if(a.Weights.Get(i)!=b.weights.Get(i)){return false;}}
+    for i in 0..a.Indices.Len(){if(a.Indices.Get(i)!=b.indices.Get(i)){return false;}}
+    for i in 0..a.Runs.Len(){const x=a.Runs.Get(i);const y=b.runs.Get(i);if(x.page!=y.page||x.blend!=y.blend||x.first!=y.first||x.count!=y.count){return false;}}
+    return true;
+}
+fn SharedStaticCount(p:LivePacket)->int64{
+    return p.vertices.Len() as int64+p.weights.Len() as int64+p.indices.Len() as int64+4*(p.runs.Len() as int64)+2;
+}
+fn SharedValidate(p:LivePacket,pages:int32,bones:int32,slots:int32)->bool{
+    if(!p.ready||p.revision<=0||pages<1||p.palette_rows<1||p.palette_rows>1024||p.weight_rows<1||p.weight_rows>1024){return false;}
+    const texels=p.palette_rows*256;const weights=p.weight_rows*256;
+    if(bones<1||slots<1||bones>texels/2||slots>texels/2-bones){return false;}const dynamic=(bones+slots)*2;
+    if(p.palette.Len()!=texels*4||p.weights.Len()!=weights*4||p.vertices.Len()<8||p.vertices.Len()%8!=0||p.indices.Len()<3||p.indices.Len()%3!=0||p.runs.Len()<1){return false;}
+    const nv=p.vertices.Len()/8;var cursor:int32=0;
+    for i in 0..nv{
+        const at=i*8;const start=p.vertices.Get(at);const n=p.vertices.Get(at+1);const color=p.vertices.Get(at+4);const delta=p.vertices.Get(at+5);
+        if(!SharedOrdinal(start,weights)||start!=(cursor as float64)||!SharedOrdinal(n,17)||n<1.0||!SharedFinite(p.vertices.Get(at+2))||!SharedFinite(p.vertices.Get(at+3))||!SharedOrdinal(color,dynamic-1)||color<(bones*2) as float64||(color as int32)%2!=0||p.vertices.Get(at+6)!=(i as float64)||p.vertices.Get(at+7)!=0.0){return false;}
+        const count=n as int32;if(count>weights-cursor){return false;}
+        if(delta!= -1.0&&(!SharedOrdinal(delta,texels)||delta<(dynamic as float64)||count>texels-(delta as int32))){return false;}
+        for k in cursor..cursor+count{
+            const w=k*4;const bone=p.weights.Get(w+2);const weight=p.weights.Get(w+3);
+            if(!SharedFinite(p.weights.Get(w))||!SharedFinite(p.weights.Get(w+1))||!SharedOrdinal(bone,bones)||!SharedFinite(weight)||weight<0.0){return false;}
+        }
+        cursor+=count;
+    }
+    if((cursor+255)/256!=p.weight_rows){return false;}
+    for i in cursor*4..p.weights.Len(){if(p.weights.Get(i)!=0.0){return false;}}
+    for i in 0..p.indices.Len(){const id=p.indices.Get(i);if(id<0||id>=nv){return false;}}
+    var first:int32=0;
+    for i in 0..p.runs.Len(){
+        const r=p.runs.Get(i);if(r.page<0||r.page>=pages||r.blend<0||r.blend>3||r.first!=first||r.count<3||r.count%3!=0||r.count>p.indices.Len()-first){return false;}
+        first+=r.count;
+    }
+    if(first!=p.indices.Len()){return false;}
+    for i in 0..p.palette.Len(){if(!SharedFinite(p.palette.Get(i))){return false;}}
+    return true;
+}
+pub class SharedPosePage {
+    private Valid:bool;private Sealed:bool;private ActorCap:int32;private RowCap:int32;
+    private StaticCap:int64;private WorkCap:int64;private StaticUsed:int64;private WorkUsed:int64;private UsedRows:int32;
+    private Layouts:List<SharedPoseLayout>;private Actors:List<SharedPoseActor>;private Palette:List<float64>;
+    pub fn Ready()->bool{return self.Valid&&!self.Sealed;}
+    pub fn ActorCount()->int32{return self.Actors.Len();}
+    pub fn LayoutCount()->int32{return self.Layouts.Len();}
+    pub fn Rows()->int32{return self.UsedRows;}
+    // Synchronous caller-owned Rig, no retained source references. False
+    // leaves the previous logical plan unchanged. No draw/runtime fallback.
+    pub fn Append(rig:Rig,tx:float64,ty:float64)->bool{
+        if(!self.Ready()||self.Actors.Len()>=self.ActorCap||!rig.ok||rig.error!=""||!SharedFinite(tx)||!SharedFinite(ty)){return false;}
+        const p=rig.gpu;
+        if(!p.ready){
+            if(rig.count<0||rig.count>rig.surfaces.Len()||rig.triangles<0){return false;}
+            self.Actors.Push(new SharedPoseActor{Layout:-1,PoseTexel:-1,Rows:0,TranslateX:tx,TranslateY:ty,Fallback:true});return true;
+        }
+        const size=SharedStaticCount(p);
+        if(size<1||size>self.StaticCap||p.palette_rows<1||p.palette_rows>self.RowCap-self.UsedRows){return false;}
+        // Charge a conservative full static validation + comparison for all
+        // retained layouts, before inspecting caller-owned variable arrays.
+        const charge=size*(1+self.Layouts.Len() as int64);
+        if(charge>self.WorkCap-self.WorkUsed||!SharedValidate(p,rig.sheet.pages.Len(),rig.model.bones.Len(),rig.model.slots.Len())){return false;}
+        var layout:int32= -1;
+        for i in 0..self.Layouts.Len(){if(layout<0&&SharedEqual(self.Layouts.Get(i),p)){layout=i;}}
+        if(layout<0){
+            if(size>self.StaticCap-self.StaticUsed||self.Layouts.Len()>=16){return false;}
+            layout=self.Layouts.Len();
+            self.Layouts.Push(new SharedPoseLayout{Vertices:SharedCopyFloats(p.vertices),Weights:SharedCopyFloats(p.weights),Indices:SharedCopyInts(p.indices),Runs:SharedCopyRuns(p.runs),WeightRows:p.weight_rows,PaletteRows:p.palette_rows});
+            self.StaticUsed+=size;
+        }
+        const offset=self.UsedRows*256;
+        for i in 0..p.palette.Len(){self.Palette.Push(p.palette.Get(i));}
+        self.Actors.Push(new SharedPoseActor{Layout:layout,PoseTexel:offset,Rows:p.palette_rows,TranslateX:tx,TranslateY:ty,Fallback:false});
+        self.UsedRows+=p.palette_rows;self.WorkUsed+=charge;return true;
+    }
+    pub fn Finish()->SharedPosePageResult{
+        const out=new SharedPosePageResult{Ok:false,Rows:0,StaticScalars:0,CompareCharge:0,Layouts:List.New(),Actors:List.New(),Palette:List.New()};
+        if(!self.Ready()){return out;}self.Sealed=true;
+        for i in 0..self.Layouts.Len(){const a=self.Layouts.Get(i);out.Layouts.Push(new SharedPoseLayout{Vertices:SharedCopyFloats(a.Vertices),Weights:SharedCopyFloats(a.Weights),Indices:SharedCopyInts(a.Indices),Runs:SharedCopyRuns(a.Runs),WeightRows:a.WeightRows,PaletteRows:a.PaletteRows});}
+        for i in 0..self.Actors.Len(){const a=self.Actors.Get(i);out.Actors.Push(new SharedPoseActor{Layout:a.Layout,PoseTexel:a.PoseTexel,Rows:a.Rows,TranslateX:a.TranslateX,TranslateY:a.TranslateY,Fallback:a.Fallback});}
+        for i in 0..self.Palette.Len(){out.Palette.Push(self.Palette.Get(i));}
+        out.Rows=self.UsedRows;out.StaticScalars=self.StaticUsed;out.CompareCharge=self.WorkUsed;out.Ok=true;return out;
+    }
+}
+pub fn SharedPosePageNew(maxActors:int32,maxRows:int32,maxStaticScalars:int64,maxCompareScalars:int64)->SharedPosePage{
+    const valid=maxActors>=1&&maxActors<=128&&maxRows>=1&&maxRows<=1024&&maxStaticScalars>=1&&maxStaticScalars<=262144&&maxCompareScalars>=1&&maxCompareScalars<=4194304;
+    return new SharedPosePage{Valid:valid,Sealed:false,ActorCap:maxActors,RowCap:maxRows,StaticCap:maxStaticScalars,WorkCap:maxCompareScalars,StaticUsed:0,WorkUsed:0,UsedRows:0,Layouts:List.New(),Actors:List.New(),Palette:List.New()};
+}

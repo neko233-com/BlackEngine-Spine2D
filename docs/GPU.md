@@ -22,3 +22,13 @@
 每个顶点最多保留 16 个影响。超过上限、出现裁剪附件、空布局或超出几何预算时，执行 CPU 处理，不丢弃影响。下一帧会重新评估。几何范围按骨骼局部包围盒估算，仅用于相机取景，不作为精确碰撞或裁剪边界。
 
 [独立读回用例](../tests/reference/GpuReadback.wang) 展示贴图创建、绑定、着色器编译和浮点读回。[数据用例](../tests/Gpu.test.wang) 覆盖权重、变形、零透明度、换装、绘制顺序、实例隔离及回退。
+
+## 可选共享姿态页（v1.1.0 后的开发源码）
+
+`SharedPosePageNew(maxActors,maxRows,maxStaticScalars,maxCompareScalars)` 创建一次性、纯数据宿主页计划：显式最多128个提交角色、1024个256纹素宽的RGBA姿态行、262144个静态标量及4194304个保守的静态验证/比较标量，最多16种静态布局。不改变默认 `Rig.Update` / `Rig.UpdateGpu`、着色器或实例各自加载的约定。每次 `Append(rig,tx,ty)` 应在该实例本次成功 UpdateGpu 后同步调用；若调用方改变未重新采样的实例，不能通过旧 ready 或 revision 推断新鲜度。计划不拥有或保存 Rig；不识别文件、图集纹理或 GPU 资源。
+
+准备好的 GPU 角色必须有完整、有限且合法的布局、权重、索引、连续混合 run 和姿态范围。静态布局比较包含全部顶点标量、填充后的权重标量、索引、每个 run 的 page/blend/first/count 以及纹理高；浮点按有限数值精确比较（正零/负零相等），不使用 revision 作为跨角色身份。相同布局仅共享脱离原实例的几何数据，不代表纹理绑定相同。同一实例换装/绘制顺序变化后可获得不同的布局记录。姿态页按调用顺序复制每个角色的完整 palette（含填充行），`PoseTexel = precedingRows*256` 直接作为原有 texel.z 偏移，平移独立保存在 Actor 记录。调用方按 Actors 顺序、各自 Layout 的 Runs 原序提交，不跨角色合并材质/绘制，也不改变透明画家顺序。非 ready 的有效 CPU 实例得到保留顺序的 `Fallback` 标记（Layout/PoseTexel=-1，Rows=0），不沿用旧 palette，计划本身不会渲染或自动执行 CPU 回退；调用方仍需保存自身当前 CPU 采样及纹理绑定。
+
+`Append=false`（形状、工作预算、角色/行/布局容量或非法平移）保留既有计划逻辑记录。所有可检查范围均先确认；无并发调用/修改或 OOM 恢复保证。静态比较预算是每次成功提交按潜在全部布局比较保守计费，并不代表全部实际运算；动态姿态行另受行数限制。`Finish` 成功一次后密封计划，返回独立布局、run、Actor、Palette 列表；无需借用原 Rig。即便原实例继续采样或关闭，既有输出仍不变。不承诺零分配、RSS 或内存回收。
+
+官方 Wang1.0.11 Apple ARM64、CWANG=0 实际 package strict685函数/15模块、零诊断；新3用例和原始 Spine14/Runtime7/Gpu4（原样）均在 Source/WBC/native 通过，共84次、无失败/跳过/不支持。新测试通过独立展开共享页地址与原 CPU surface XY/UV 比较（包含权重及 deform），验证0/256/512纹素偏移、不同角色平移、相同 revision 的不同附件、重新排序、显式 clipping 回退顺序、无效/容量拒绝以及脱离原实例的结果。见 [SharedPose.test.wang](../tests/SharedPose.test.wang)。精确原始测试回执 SHA256 `adbd0d69951e3a955f3b22885f39f155ba26250182b812198c55014d0a4b2d5c`。这是纯 CPU 数据布局与语义验证，不是 WebGL2/微信运行、实际 GPU、画面、DrawCall、帧率或吞吐量测试。

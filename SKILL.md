@@ -9,3 +9,5 @@ Use the official Wang 1.0.11 compiler, CWANG=0. Package entry is `src/Spine.wang
 - The runtime does not own host texture/graphics context, files, or clocks. Do not claim actual GPU/device or reference parity from pure data tests.
 - Preserve the signed four-channel tint packing and golden pixel tests in the private software rasterizer. Limit the scalar-call arity; do not add hidden allocations.
 - Verify changed scope with strict ownership and actual Source, WBC, native test modes; the independent synthetic inventory is Spine14, Runtime7, Gpu4. Optional third-party fixtures and physical devices require explicit approval.
+
+- Optional development shared pose page: use `SharedPosePageNew` then synchronous `Append` immediately after each actor's successful current `UpdateGpu`, then one `Finish`. Exact complete finite static numerical layout comparison (not cross-actor revision); detached poses at row-aligned texel offsets, explicit actor-order fallback markers. Geometry sharing never implies atlas/material binding or draw merging. No default integration/device/WebGL2/FPS claim. New actual3 each Source/WBC/native plus exact unchanged25 each; see docs/GPU.md.

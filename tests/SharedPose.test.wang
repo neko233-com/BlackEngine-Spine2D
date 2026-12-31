@@ -1,0 +1,90 @@
+import "../src/Spine.wang" as SpineRuntime;
+fn Atlas()->string{return "a.png\nsize:64,64\nbody\nbounds:0,0,20,20\nmark\nbounds:20,0,12,12\n\nb.png\nsize:32,32\ncap\nbounds:0,0,8,8\n";}
+fn Model()->string{
+    return r#"{
+      "skeleton":{"spine":"4.3.75"},
+      "bones":[{"name":"root"},{"name":"jaw","parent":"root","x":4,"y":2}],
+      "slots":[{"name":"shirt","bone":"root","attachment":"body"},{"name":"face","bone":"jaw","attachment":"mark"},{"name":"hat","bone":"jaw","attachment":"cap"}],
+      "skins":[{"name":"default","attachments":{
+        "shirt":{"body":{"type":"mesh","uvs":[0,0,1,0,1,1],"triangles":[0,1,2],
+          "vertices":[2,0,0,0,0.25,1,1,0,0.75,1,0,12,0,1,1,1,12,10,1]}},
+        "face":{"mark":{"width":12,"height":12},"mask":{"type":"clipping","end":"hat","vertexCount":3,"vertices":[-4,-4,4,-4,0,8]}},
+        "hat":{"cap":{"width":8,"height":8}}
+      }},{"name":"alt","attachments":{"hat":{"cap":{"path":"mark","width":12,"height":12}}}}],
+      "animations":{
+        "idle":{"bones":{"jaw":{"rotate":[{},{"time":1,"value":45}]}},
+           "slots":{"face":{"alpha":[{"value":1},{"time":0.5,"value":0},{"time":1,"value":1}]}},
+           "attachments":{"default":{"shirt":{"body":{"deform":[{},{"time":1,"vertices":[4,0,4,0]}]}}}}},
+        "shuffle":{"drawOrder":[{"time":0.2,"offsets":[{"slot":"hat","offset":-1}]}]}
+      }
+    }"#;
+}
+fn NewRig()->SpineRuntime.Rig{
+    const a=SpineRuntime.ParseJson(Model(),Atlas());
+    if(!a.ok){Panic(a.error);}
+    return a;
+}
+// Independent CPU surface comparison against the shared-page address formula.
+// Actor offsets are in RGBA texels, not floats. No GPU or device.
+fn ComparePage(page:SpineRuntime.SharedPosePageResult,actor:int32,cpu:SpineRuntime.Rig){
+    const a=page.Actors.Get(actor);const layout=page.Layouts.Get(a.Layout);
+    Assert(!a.Fallback&&layout.Indices.Len()==cpu.triangles*3);
+    var cursor:int32=0;
+    for slot in 0..cpu.count{
+        const item=cpu.surfaces.Get(slot);
+        for j in 0..item.indices.Len(){
+            const k=item.indices.Get(j)*4;const v=layout.Indices.Get(cursor)*8;
+            const first=layout.Vertices.Get(v) as int32;const count=layout.Vertices.Get(v+1) as int32;const delta=layout.Vertices.Get(v+5) as int32;
+            var x=0.0;var y=0.0;
+            for h in 0..count{
+                const w=(first+h)*4;const bone=layout.Weights.Get(w+2) as int32;
+                const offset=(a.PoseTexel+2*bone)*4;var u=layout.Weights.Get(w);var z=layout.Weights.Get(w+1);
+                if(delta>=0){const d=(a.PoseTexel+delta+h)*4;u+=page.Palette.Get(d);z+=page.Palette.Get(d+1);}
+                const influence=layout.Weights.Get(w+3);
+                x+=influence*(u*page.Palette.Get(offset)+z*page.Palette.Get(offset+1)+page.Palette.Get(offset+2));
+                y+=influence*(u*page.Palette.Get(offset+4)+z*page.Palette.Get(offset+5)+page.Palette.Get(offset+6));
+            }
+            Assert(Math.Abs((x+a.TranslateX)-(item.xyuv.Get(k)+a.TranslateX))<0.000001&&Math.Abs((y+a.TranslateY)-(item.xyuv.Get(k+1)+a.TranslateY))<0.000001);
+            Assert(layout.Vertices.Get(v+2)==item.xyuv.Get(k+2)&&layout.Vertices.Get(v+3)==item.xyuv.Get(k+3));cursor+=1;
+        }
+    }
+    AssertEq(cursor,layout.Indices.Len());
+}
+@Test
+fn SameLayoutDifferentPoseOffsetsAndDetached(){
+    const a=NewRig();const b=NewRig();const ca=NewRig();const cb=NewRig();
+    Assert(a.UpdateGpu(1)&&ca.Update(1)&&b.UpdateGpu(45)&&cb.Update(45));AssertEq(a.gpu.revision,b.gpu.revision);
+    const plan=SpineRuntime.SharedPosePageNew(3,3,10000,100000);Assert(plan.Ready());
+    Assert(plan.Append(a,2.0,3.0)&&plan.Append(b,-4.0,1.0));AssertEq(plan.LayoutCount(),1);AssertEq(plan.ActorCount(),2);AssertEq(plan.Rows(),2);
+    const out=plan.Finish();Assert(out.Ok&&!plan.Ready()&&out.Rows==2&&out.Palette.Len()==2048&&out.Layouts.Len()==1);
+    Assert(out.Actors.Get(0).PoseTexel==0&&out.Actors.Get(1).PoseTexel==256&&out.Actors.Get(0).TranslateX==2.0&&out.Actors.Get(1).TranslateX== -4.0);
+    ComparePage(out,0,ca);ComparePage(out,1,cb);
+    AssertEq(out.Layouts.Get(0).Runs.Len(),2);AssertEq(out.Layouts.Get(0).Runs.Get(0).count,9);AssertEq(out.Layouts.Get(0).Runs.Get(1).first,9);
+    const saved=out.Palette.Get(8);const u=out.Layouts.Get(0).Vertices.Get(2);Assert(a.UpdateGpu(10));a.gpu.vertices.Set(2,0.75);a.gpu.palette.Set(8,123.0);b.Close();
+    Assert(out.Palette.Get(8)==saved&&out.Layouts.Get(0).Vertices.Get(2)==u&&!plan.Append(a,0.0,0.0)&&!plan.Finish().Ok);
+    Assert(out.Palette.Get(8)!=out.Palette.Get(1032));
+}
+@Test
+fn DifferentLayoutSameRevisionAndFallbackOrder(){
+    const a=NewRig();const b=NewRig();const c=NewRig();const cb=NewRig();
+    Assert(a.UpdateGpu(1)&&b.Skin("alt")&&b.UpdateGpu(1)&&cb.Skin("alt")&&cb.Update(1));AssertEq(a.gpu.revision,b.gpu.revision);
+    Assert(c.Slot("face","mask")&&c.UpdateGpu(1)&&!c.gpu.ready&&c.count>0);
+    const plan=SpineRuntime.SharedPosePageNew(4,3,10000,100000);Assert(plan.Append(a,0.0,0.0)&&plan.Append(c,7.0,8.0)&&plan.Append(b,1.0,2.0));
+    const ca=NewRig();Assert(ca.Update(1)&&a.Play("shuffle",false)&&ca.Play("shuffle",false)&&a.UpdateGpu(18)&&ca.Update(18));Assert(a.gpu.revision==2&&a.gpu.order.Get(1)==2&&plan.Append(a,3.0,4.0));
+    const out=plan.Finish();Assert(out.Ok&&out.Layouts.Len()==3&&out.Actors.Len()==4&&out.Rows==3);
+    Assert(out.Actors.Get(0).Layout==0&&out.Actors.Get(1).Fallback&&out.Actors.Get(1).Layout== -1&&out.Actors.Get(1).PoseTexel== -1&&out.Actors.Get(1).TranslateY==8.0);
+    Assert(out.Actors.Get(2).Layout==1&&out.Actors.Get(2).PoseTexel==256&&out.Layouts.Get(0).Runs.Len()==2&&out.Layouts.Get(1).Runs.Len()==1);
+    ComparePage(out,2,cb);Assert(out.Actors.Get(3).Layout==2&&out.Actors.Get(3).PoseTexel==512);ComparePage(out,3,ca);AssertEq(c.gpu.reason,"active clipping mask");
+}
+@Test
+fn CapacityAndMalformedRefuseRetainingPrior(){
+    const a=NewRig();const b=NewRig();Assert(a.UpdateGpu(1)&&b.UpdateGpu(2));
+    const plan=SpineRuntime.SharedPosePageNew(3,1,10000,100000);Assert(plan.Append(a,0.0,0.0)&&!plan.Append(b,0.0,0.0));Assert(plan.ActorCount()==1&&plan.LayoutCount()==1&&plan.Rows()==1);
+    const invalid=SpineRuntime.SharedPosePageNew(129,1,10000,100000);Assert(!invalid.Ready()&&!invalid.Append(a,0.0,0.0)&&!invalid.Finish().Ok);
+    const work=SpineRuntime.SharedPosePageNew(3,3,10000,1);Assert(!work.Append(a,0.0,0.0)&&work.ActorCount()==0);
+    const staticCap=SpineRuntime.SharedPosePageNew(3,3,1,100000);Assert(!staticCap.Append(a,0.0,0.0)&&staticCap.LayoutCount()==0);
+    const more=SpineRuntime.SharedPosePageNew(3,3,10000,100000);Assert(more.Append(a,0.0,0.0));const before=b.gpu.indices.Get(0);b.gpu.indices.Set(0,9999);
+    Assert(!more.Append(b,0.0,0.0)&&more.ActorCount()==1&&more.LayoutCount()==1&&more.Rows()==1);b.gpu.indices.Set(0,before);
+    Assert(!more.Append(b,1000001.0,0.0)&&more.ActorCount()==1);Assert(more.Append(b,1.0,0.0)&&more.Rows()==2&&more.LayoutCount()==1);
+    const out=more.Finish();Assert(out.Ok&&out.Actors.Len()==2);
+}
