@@ -33,7 +33,7 @@
 
 官方 Wang1.0.11 Apple ARM64、CWANG=0 实际 package strict685函数/15模块、零诊断；新3用例和原始 Spine14/Runtime7/Gpu4（原样）均在 Source/WBC/native 通过，共84次、无失败/跳过/不支持。新测试通过独立展开共享页地址与原 CPU surface XY/UV 比较（包含权重及 deform），验证0/256/512纹素偏移、不同角色平移、相同 revision 的不同附件、重新排序、显式 clipping 回退顺序、无效/容量拒绝以及脱离原实例的结果。见 [SharedPose.test.wang](../tests/SharedPose.test.wang)。精确原始测试回执 SHA256 `adbd0d69951e3a955f3b22885f39f155ba26250182b812198c55014d0a4b2d5c`。这是纯 CPU 数据布局与语义验证，不是 WebGL2/微信运行、实际 GPU、画面、DrawCall、帧率或吞吐量测试。
 
-## 可选 CPU Surface 紧凑包（v1.1.1 后的开发源码）
+## 可选 CPU Surface 紧凑包（v1.1.2）
 
 `CpuSurfaceBatchNew(maxActors,maxSurfaces,maxVertices,maxIndices)` 创建一次性纯数据 CPU 提交计划，逻辑上限依次为128、4096、65536、196608（顶点和索引可设为0，保留空角色）。只接受调用方当次成功的 CPU `Rig.Update` / `Rig.CpuMesh` 或已产生 CPU Surface 的非 ready `UpdateGpu`；ready GPU 角色明确拒绝，不能把旧 CPU 数据当成新数据。调用方在任何修改后负责重新采样；不以历史 revision 或状态猜测新鲜度。
 

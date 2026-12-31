@@ -8,7 +8,7 @@
 
 ```toml
 [dependencies]
-Spine2D = { git = "https://github.com/neko233-com/BlackEngine-Spine2D", tag = "v1.1.1" }
+Spine2D = { git = "https://github.com/neko233-com/BlackEngine-Spine2D", tag = "v1.1.2" }
 ```
 
 ```wang
@@ -38,7 +38,11 @@ JSON 用 `ParseJson(text, sheet)`。每个角色调用一次解析，分别持�
 
 可选共享姿态页 `SharedPosePageNew` 自 v1.1.1 提供；将各角色当次 `UpdateGpu` 后的姿态按调用顺序复制进共享页，静态几何精确比较而非跨角色 revision，保留 CPU 回退标记与独立纹理绑定。默认不变。详见 [GPU 数据约定](docs/GPU.md)。
 
+可选 CPU Surface 紧凑包 `CpuSurfaceBatchNew` 自 v1.1.2 提供，复制已采样 CPU Rig 的平坦 XYUV、重定位索引和原有 slot/page/blend/双色/透明度元数据，保持绘制顺序和空角色。ready GPU 明确拒绝（需要 CPU 网格时调用现有 CpuMesh）；不改变默认或执行渲染。详见 [GPU 数据约定](docs/GPU.md)。
+
 ## 自测
+
+v1.1.2 对应纯 CPU 紧凑包源码 a4ba9668：官方 Wang1.0.11 Apple ARM64 CWANG=0 package strict693/15 零诊断，原28加新增3分别 Source/WBC/native 通过，共93次。元数据修改不改变验收过的产品/测试字节；独立消费仍需精确 Git 提交及 v3 锁。
 
 v1.1.1 对应纯数据共享姿态页源码 e1742fb7：官方 Wang1.0.11 Apple ARM64 CWANG=0 package strict685/15 零诊断，原有25加新增3各在 Source/WBC/native 通过，共84次，无额外设备/参考运行；本版本元数据修改不改变实际验收的产品/测试字节。独立 Git 精确完整提交和 v3 锁仍为消费要求。
 
