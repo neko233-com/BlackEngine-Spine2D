@@ -1,0 +1,71 @@
+import "../src/Spine.wang" as SpineRuntime;
+fn Atlas()->string{return "a.png\nsize:64,64\nbody\nbounds:0,0,20,20\nmark\nbounds:20,0,12,12\n\nb.png\nsize:32,32\ncap\nbounds:0,0,8,8\n";}
+fn Model()->string{
+    return r#"{
+      "skeleton":{"spine":"4.3.75"},
+      "bones":[{"name":"root"},{"name":"jaw","parent":"root","x":4,"y":2}],
+      "slots":[{"name":"shirt","bone":"root","attachment":"body","color":"abcdef80","dark":"123456","blend":"additive"},{"name":"face","bone":"jaw","attachment":"mark"},{"name":"hat","bone":"jaw","attachment":"cap"}],
+      "skins":[{"name":"default","attachments":{
+        "shirt":{"body":{"type":"mesh","uvs":[0,0,1,0,1,1],"triangles":[0,1,2],
+          "vertices":[2,0,0,0,0.25,1,1,0,0.75,1,0,12,0,1,1,1,12,10,1]}},
+        "face":{"mark":{"width":12,"height":12},"mask":{"type":"clipping","end":"hat","vertexCount":3,"vertices":[-4,-4,4,-4,0,8]}},
+        "hat":{"cap":{"width":8,"height":8}}
+      }},{"name":"alt","attachments":{"hat":{"cap":{"path":"mark","width":12,"height":12}}}}],
+      "animations":{
+        "idle":{"bones":{"jaw":{"rotate":[{},{"time":1,"value":45}]}},
+           "slots":{"face":{"alpha":[{"value":1},{"time":0.5,"value":0},{"time":1,"value":1}]}},
+           "attachments":{"default":{"shirt":{"body":{"deform":[{},{"time":1,"vertices":[4,0,4,0]}]}}}}},
+        "shuffle":{"drawOrder":[{"time":0.2,"offsets":[{"slot":"hat","offset":-1}]}]}
+      }
+    }"#;
+}
+fn NewRig()->SpineRuntime.Rig{
+    const a=SpineRuntime.ParseJson(Model(),Atlas());
+    if(!a.ok){Panic(a.error);}
+    return a;
+}
+// Independently address the current CPU surfaces and check every flattened
+// XYUV scalar, local-to-global index and metadata in original painter order.
+fn CompareActor(out:SpineRuntime.CpuSurfacePacket,id:int32,rig:SpineRuntime.Rig,tx:float64,ty:float64,sx:float64,sy:float64){
+    const a=out.Actors.Get(id);AssertEq(a.SurfaceCount,rig.count);var v=a.FirstVertex;var n=a.FirstIndex;
+    for i in 0..rig.count{
+        const s=rig.surfaces.Get(i);const p=out.Surfaces.Get(a.FirstSurface+i);
+        Assert(p.Actor==id&&p.Slot==s.slot&&p.Page==s.page&&p.Blend==s.blend&&p.Rgb==s.rgb&&p.Dark==s.dark&&p.Opacity==s.opacity);
+        Assert(p.FirstVertex==v&&p.VertexCount==s.xyuv.Len()/4&&p.FirstIndex==n&&p.IndexCount==s.indices.Len());
+        for j in 0..p.VertexCount{const k=j*4;const dst=(v+j)*4;Assert(out.XYUV.Get(dst)==tx+s.xyuv.Get(k)*sx&&out.XYUV.Get(dst+1)==ty+s.xyuv.Get(k+1)*sy&&out.XYUV.Get(dst+2)==s.xyuv.Get(k+2)&&out.XYUV.Get(dst+3)==s.xyuv.Get(k+3));}
+        for j in 0..p.IndexCount{AssertEq(out.Indices.Get(n+j),v+s.indices.Get(j));}
+        v+=p.VertexCount;n+=p.IndexCount;
+    }
+    Assert(v==a.FirstVertex+a.VertexCount&&n==a.FirstIndex+a.IndexCount&&a.IndexCount==rig.triangles*3);
+}
+@Test fn WeightedDeformedClippedAndTwoTone(){
+    const a=NewRig();const b=NewRig();Assert(a.Update(15)&&b.Slot("face","mask")&&b.UpdateGpu(15)&&!b.gpu.ready);
+    Assert(a.count==3&&b.count>0&&b.gpu.reason=="active clipping mask");
+    const batch=SpineRuntime.CpuSurfaceBatchNew(2,16,1024,3072);Assert(batch.Ready()&&batch.Append(a,3.0,5.0,-2.0,0.5)&&batch.Append(b,-7.0,4.0,1.0,-1.0));
+    const out=batch.Finish();Assert(out.Ok&&out.Actors.Len()==2&&!batch.Ready());
+    CompareActor(out,0,a,3.0,5.0,-2.0,0.5);CompareActor(out,1,b,-7.0,4.0,1.0,-1.0);
+    const p=out.Surfaces.Get(0);Assert(p.Actor==0&&p.Slot==0&&p.Page==0&&p.Blend==1&&p.Rgb==11259375&&p.Dark==1193046&&Math.Abs(p.Opacity-128.0/255.0)<0.000001);
+    Assert(out.Actors.Get(1).FirstVertex==out.Actors.Get(0).VertexCount&&out.Actors.Get(1).FirstIndex==out.Actors.Get(0).IndexCount&&out.Actors.Get(1).FirstSurface==a.count);
+    const saved=out.XYUV.Get(0);const idx=out.Indices.Get(0);a.surfaces.Get(0).xyuv.Set(0,999.0);a.Close();b.Close();Assert(out.XYUV.Get(0)==saved&&out.Indices.Get(0)==idx&&out.Surfaces.Get(0).Dark==1193046);
+    Assert(!batch.Append(a,0.0,0.0,1.0,1.0)&&!batch.Finish().Ok);
+}
+@Test fn LateMalformedAndCapacityLeavePrior(){
+    const a=NewRig();const b=NewRig();Assert(a.Update(1)&&b.Update(2));
+    const batch=SpineRuntime.CpuSurfaceBatchNew(3,16,1024,3072);Assert(batch.Append(a,0.0,0.0,1.0,1.0));
+    const v=batch.VertexCount();const n=batch.IndexCount();const s=batch.SurfaceCount();const late=b.surfaces.Get(b.count-1);const old=late.indices.Get(0);
+    late.indices.Set(0,999999);Assert(!batch.Append(b,0.0,0.0,1.0,1.0)&&batch.ActorCount()==1&&batch.VertexCount()==v&&batch.IndexCount()==n&&batch.SurfaceCount()==s);late.indices.Set(0,old);
+    const opacity=late.opacity;late.opacity=2.0;Assert(!batch.Append(b,0.0,0.0,1.0,1.0)&&batch.ActorCount()==1);late.opacity=opacity;
+    Assert(!batch.Append(b,0.0,0.0,0.0,1.0)&&!batch.Append(b,1000001.0,0.0,1.0,1.0)&&batch.ActorCount()==1);
+    const small=SpineRuntime.CpuSurfaceBatchNew(2,s,v,n);Assert(small.Append(a,0.0,0.0,1.0,1.0)&&!small.Append(b,0.0,0.0,1.0,1.0)&&small.ActorCount()==1&&small.VertexCount()==v);
+    Assert(batch.Append(b,0.0,0.0,1.0,1.0));const out=batch.Finish();Assert(out.Ok&&out.Actors.Len()==2);CompareActor(out,0,a,0.0,0.0,1.0,1.0);CompareActor(out,1,b,0.0,0.0,1.0,1.0);
+}
+@Test fn ReadyGpuRefusesAndEmptyActorOrder(){
+    const a=NewRig();const b=NewRig();Assert(a.UpdateGpu(1)&&a.gpu.ready);
+    const batch=SpineRuntime.CpuSurfaceBatchNew(2,16,1024,3072);Assert(!batch.Append(a,0.0,0.0,1.0,1.0)&&batch.ActorCount()==0);
+    Assert(b.Slot("shirt","")&&b.Slot("face","")&&b.Slot("hat","")&&b.Update(0)&&b.count==0&&b.triangles==0);
+    const empty=SpineRuntime.CpuSurfaceBatchNew(1,0,0,0);Assert(empty.Append(b,0.0,0.0,1.0,1.0)&&empty.Finish().Ok);
+    Assert(batch.Append(b,0.0,0.0,1.0,1.0)&&batch.ActorCount()==1&&batch.SurfaceCount()==0);
+    Assert(a.CpuMesh()&&!a.gpu.ready&&batch.Append(a,2.0,3.0,1.0,1.0));const out=batch.Finish();Assert(out.Ok&&out.Actors.Len()==2&&out.Actors.Get(0).SurfaceCount==0&&out.Actors.Get(0).VertexCount==0&&out.Actors.Get(0).IndexCount==0);
+    Assert(out.Surfaces.Get(0).Actor==1);CompareActor(out,1,a,2.0,3.0,1.0,1.0);
+    const invalid=SpineRuntime.CpuSurfaceBatchNew(129,0,0,0);Assert(!invalid.Ready()&&!invalid.Finish().Ok);
+}

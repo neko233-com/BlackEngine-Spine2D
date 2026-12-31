@@ -32,3 +32,13 @@
 `Append=false`（形状、工作预算、角色/行/布局容量或非法平移）保留既有计划逻辑记录。所有可检查范围均先确认；无并发调用/修改或 OOM 恢复保证。静态比较预算是每次成功提交按潜在全部布局比较保守计费，并不代表全部实际运算；动态姿态行另受行数限制。`Finish` 成功一次后密封计划，返回独立布局、run、Actor、Palette 列表；无需借用原 Rig。即便原实例继续采样或关闭，既有输出仍不变。不承诺零分配、RSS 或内存回收。
 
 官方 Wang1.0.11 Apple ARM64、CWANG=0 实际 package strict685函数/15模块、零诊断；新3用例和原始 Spine14/Runtime7/Gpu4（原样）均在 Source/WBC/native 通过，共84次、无失败/跳过/不支持。新测试通过独立展开共享页地址与原 CPU surface XY/UV 比较（包含权重及 deform），验证0/256/512纹素偏移、不同角色平移、相同 revision 的不同附件、重新排序、显式 clipping 回退顺序、无效/容量拒绝以及脱离原实例的结果。见 [SharedPose.test.wang](../tests/SharedPose.test.wang)。精确原始测试回执 SHA256 `adbd0d69951e3a955f3b22885f39f155ba26250182b812198c55014d0a4b2d5c`。这是纯 CPU 数据布局与语义验证，不是 WebGL2/微信运行、实际 GPU、画面、DrawCall、帧率或吞吐量测试。
+
+## 可选 CPU Surface 紧凑包（v1.1.1 后的开发源码）
+
+`CpuSurfaceBatchNew(maxActors,maxSurfaces,maxVertices,maxIndices)` 创建一次性纯数据 CPU 提交计划，逻辑上限依次为128、4096、65536、196608（顶点和索引可设为0，保留空角色）。只接受调用方当次成功的 CPU `Rig.Update` / `Rig.CpuMesh` 或已产生 CPU Surface 的非 ready `UpdateGpu`；ready GPU 角色明确拒绝，不能把旧 CPU 数据当成新数据。调用方在任何修改后负责重新采样；不以历史 revision 或状态猜测新鲜度。
+
+`Append(rig,tx,ty,sx,sy)` 仅复制当前 `surfaces[0..count)`，原有 Rig Surface 是蒙皮（含权重、deform）、裁剪、色调、透明度及画家顺序的唯一来源。先完整验证所有有效 Surface 的尺寸、有限 XY/UV 和变换结果（±1,000,000 范围）、非零有限正负缩放、slot/page/blend、24位 RGB/dark、实际 Surface 不含零透明度（0 < opacity ≤ 1）、索引及合计三角形数、累计逻辑容量；任何拒绝均保留既有逻辑结果。然后按提交角色顺序和 Surface 原序复制平坦 XYUV 流（XY 施加独立的有符号缩放及平移，UV 原样）、重定位至全局顶点的索引、每 Surface 的 Actor/Slot/Page/Blend/Rgb/Dark/Opacity 和首/数量范围，以及每角色首/数量范围（包含空角色）。负缩放不重排索引，宿主自行处理背面/绕序政策。UV 只检查有限边界，不重新采样或截断；图集页号属于原角色，纹理绑定由调用方明确拥有，未跨角色合并页或 draw。
+
+同步调用期间 Rig 不可被并发修改。没有逐顶点对象、重复蒙皮、重复光栅化或默认调用/分配，但不会承诺零列表分配、OOM 回滚、堆、RSS 或性能。`Finish` 仅成功一次并密封，复制所有列表和元数据；结果脱离原 Rig，继续采样/关闭不会改动。仅新的 CPU 数据接口，不替换或扩展原有 GPU 路径、Canvas 或旧 Player Scene 绘制。
+
+官方 Wang1.0.11 Apple ARM64 CWANG=0 实际 package strict693函数/15模块、新测试 strict700/16，零诊断。新3 + 原 SharedPose3/Gpu4/Runtime7/Spine14（既有测试字节不变）各通过 Source/WBC/native，共93次、无失败/跳过/不支持。新 [CpuSurfacePacket.test.wang](../tests/CpuSurfacePacket.test.wang) 对全部 CPU Surface XYUV、重定位索引和元数据独立逐元素核对，真实权重/deform、裁剪回退、双色 RGB/dark/opacity、正负比例/平移、空角色/画家顺序、ready GPU 拒绝和显式 CpuMesh、晚段错误/容量原子拒绝、脱离原 Rig 输出。精确测试回执 SHA256 `ae2150c64eb222114eb3281ebe9cb16620327a6e920e01a52c9c3b3e3a58ea23`。没有实际渲染/画面、设备、WebGL2、DrawCall 或 FPS/吞吐量验证。

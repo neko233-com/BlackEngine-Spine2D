@@ -2342,3 +2342,70 @@ pub fn SharedPosePageNew(maxActors:int32,maxRows:int32,maxStaticScalars:int64,ma
     const valid=maxActors>=1&&maxActors<=128&&maxRows>=1&&maxRows<=1024&&maxStaticScalars>=1&&maxStaticScalars<=262144&&maxCompareScalars>=1&&maxCompareScalars<=4194304;
     return new SharedPosePage{Valid:valid,Sealed:false,ActorCap:maxActors,RowCap:maxRows,StaticCap:maxStaticScalars,WorkCap:maxCompareScalars,StaticUsed:0,WorkUsed:0,UsedRows:0,Layouts:List.New(),Actors:List.New(),Palette:List.New()};
 }
+
+// Compact opt-in CPU fallback geometry. Current Rig.Surface is the sole
+// skinning, clipping, tint, opacity and painter-order authority.
+pub class CpuSurfaceRange {
+    Actor:int32;Slot:int32;Page:int32;Blend:int32;Rgb:int64;Dark:int64;Opacity:float64;
+    FirstVertex:int32;VertexCount:int32;FirstIndex:int32;IndexCount:int32;
+}
+pub class CpuSurfaceActor {
+    FirstSurface:int32;SurfaceCount:int32;FirstVertex:int32;VertexCount:int32;FirstIndex:int32;IndexCount:int32;
+}
+pub class CpuSurfacePacket {
+    Ok:bool;XYUV:List<float64>;Indices:List<int32>;Surfaces:List<CpuSurfaceRange>;Actors:List<CpuSurfaceActor>;
+}
+pub class CpuSurfaceBatch {
+    private Valid:bool;private Sealed:bool;private ActorCap:int32;private SurfaceCap:int32;private VertexCap:int32;private IndexCap:int32;
+    private XYUV:List<float64>;private Indices:List<int32>;private Surfaces:List<CpuSurfaceRange>;private Actors:List<CpuSurfaceActor>;
+    pub fn Ready()->bool{return self.Valid&&!self.Sealed;}
+    pub fn ActorCount()->int32{return self.Actors.Len();}
+    pub fn SurfaceCount()->int32{return self.Surfaces.Len();}
+    pub fn VertexCount()->int32{return self.XYUV.Len()/4;}
+    pub fn IndexCount()->int32{return self.Indices.Len();}
+    // Caller synchronously supplies the currently sampled CPU Rig, not an
+    // external mesh. No skinning, resampling, sorting, or retained Rig.
+    pub fn Append(rig:Rig,tx:float64,ty:float64,sx:float64,sy:float64)->bool{
+        if(!self.Ready()||self.Actors.Len()>=self.ActorCap||!rig.ok||rig.error!=""||rig.gpu.ready||rig.cpu_frames<=0){return false;}
+        if(!SharedFinite(tx)||!SharedFinite(ty)||!SharedFinite(sx)||!SharedFinite(sy)||sx==0.0||sy==0.0){return false;}
+        if(rig.count<0||rig.count>rig.surfaces.Len()||rig.count>rig.model.slots.Len()||rig.count>self.SurfaceCap-self.Surfaces.Len()||rig.triangles<0){return false;}
+        const oldV=self.XYUV.Len()/4;const oldI=self.Indices.Len();const oldS=self.Surfaces.Len();const actor=self.Actors.Len();
+        var vertices:int32=0;var indices:int32=0;
+        // Complete validation before any logical batch mutation.
+        for i in 0..rig.count{
+            const p=rig.surfaces.Get(i);
+            if(p.slot<0||p.slot>=rig.model.slots.Len()||p.page<0||p.page>=rig.sheet.pages.Len()||p.blend<0||p.blend>3||p.rgb<0||p.rgb>16777215||p.dark<0||p.dark>16777215||!SharedFinite(p.opacity)||p.opacity<=0.0||p.opacity>1.0){return false;}
+            if(p.xyuv.Len()<4||p.xyuv.Len()%4!=0||p.indices.Len()<3||p.indices.Len()%3!=0){return false;}
+            const nv=p.xyuv.Len()/4;const ni=p.indices.Len();
+            if(nv>self.VertexCap-oldV-vertices||ni>self.IndexCap-oldI-indices){return false;}
+            vertices+=nv;indices+=ni;
+            for j in 0..nv{
+                const k=j*4;const x=p.xyuv.Get(k);const y=p.xyuv.Get(k+1);
+                if(!SharedFinite(x)||!SharedFinite(y)||!SharedFinite(p.xyuv.Get(k+2))||!SharedFinite(p.xyuv.Get(k+3))||!SharedFinite(tx+x*sx)||!SharedFinite(ty+y*sy)){return false;}
+            }
+            for j in 0..ni{const id=p.indices.Get(j);if(id<0||id>=nv){return false;}}
+        }
+        if(indices/3!=rig.triangles){return false;}
+        // Same synchronous validated owner, no per-vertex carriers.
+        for i in 0..rig.count{
+            const p=rig.surfaces.Get(i);const firstV=self.XYUV.Len()/4;const firstI=self.Indices.Len();const nv=p.xyuv.Len()/4;
+            for j in 0..nv{const k=j*4;self.XYUV.Push(tx+p.xyuv.Get(k)*sx);self.XYUV.Push(ty+p.xyuv.Get(k+1)*sy);self.XYUV.Push(p.xyuv.Get(k+2));self.XYUV.Push(p.xyuv.Get(k+3));}
+            for j in 0..p.indices.Len(){self.Indices.Push(firstV+p.indices.Get(j));}
+            self.Surfaces.Push(new CpuSurfaceRange{Actor:actor,Slot:p.slot,Page:p.page,Blend:p.blend,Rgb:p.rgb,Dark:p.dark,Opacity:p.opacity,FirstVertex:firstV,VertexCount:nv,FirstIndex:firstI,IndexCount:p.indices.Len()});
+        }
+        self.Actors.Push(new CpuSurfaceActor{FirstSurface:oldS,SurfaceCount:rig.count,FirstVertex:oldV,VertexCount:vertices,FirstIndex:oldI,IndexCount:indices});return true;
+    }
+    pub fn Finish()->CpuSurfacePacket{
+        const out=new CpuSurfacePacket{Ok:false,XYUV:List.New(),Indices:List.New(),Surfaces:List.New(),Actors:List.New()};
+        if(!self.Ready()){return out;}self.Sealed=true;
+        for i in 0..self.XYUV.Len(){out.XYUV.Push(self.XYUV.Get(i));}
+        for i in 0..self.Indices.Len(){out.Indices.Push(self.Indices.Get(i));}
+        for i in 0..self.Surfaces.Len(){const p=self.Surfaces.Get(i);out.Surfaces.Push(new CpuSurfaceRange{Actor:p.Actor,Slot:p.Slot,Page:p.Page,Blend:p.Blend,Rgb:p.Rgb,Dark:p.Dark,Opacity:p.Opacity,FirstVertex:p.FirstVertex,VertexCount:p.VertexCount,FirstIndex:p.FirstIndex,IndexCount:p.IndexCount});}
+        for i in 0..self.Actors.Len(){const p=self.Actors.Get(i);out.Actors.Push(new CpuSurfaceActor{FirstSurface:p.FirstSurface,SurfaceCount:p.SurfaceCount,FirstVertex:p.FirstVertex,VertexCount:p.VertexCount,FirstIndex:p.FirstIndex,IndexCount:p.IndexCount});}
+        out.Ok=true;return out;
+    }
+}
+pub fn CpuSurfaceBatchNew(maxActors:int32,maxSurfaces:int32,maxVertices:int32,maxIndices:int32)->CpuSurfaceBatch{
+    const valid=maxActors>=1&&maxActors<=128&&maxSurfaces>=0&&maxSurfaces<=4096&&maxVertices>=0&&maxVertices<=65536&&maxIndices>=0&&maxIndices<=196608;
+    return new CpuSurfaceBatch{Valid:valid,Sealed:false,ActorCap:maxActors,SurfaceCap:maxSurfaces,VertexCap:maxVertices,IndexCap:maxIndices,XYUV:List.New(),Indices:List.New(),Surfaces:List.New(),Actors:List.New()};
+}
