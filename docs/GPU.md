@@ -42,3 +42,11 @@
 同步调用期间 Rig 不可被并发修改。没有逐顶点对象、重复蒙皮、重复光栅化或默认调用/分配，但不会承诺零列表分配、OOM 回滚、堆、RSS 或性能。`Finish` 仅成功一次并密封，复制所有列表和元数据；结果脱离原 Rig，继续采样/关闭不会改动。仅新的 CPU 数据接口，不替换或扩展原有 GPU 路径、Canvas 或旧 Player Scene 绘制。
 
 官方 Wang1.0.11 Apple ARM64 CWANG=0 实际 package strict693函数/15模块、新测试 strict700/16，零诊断。新3 + 原 SharedPose3/Gpu4/Runtime7/Spine14（既有测试字节不变）各通过 Source/WBC/native，共93次、无失败/跳过/不支持。新 [CpuSurfacePacket.test.wang](../tests/CpuSurfacePacket.test.wang) 对全部 CPU Surface XYUV、重定位索引和元数据独立逐元素核对，真实权重/deform、裁剪回退、双色 RGB/dark/opacity、正负比例/平移、空角色/画家顺序、ready GPU 拒绝和显式 CpuMesh、晚段错误/容量原子拒绝、脱离原 Rig 输出。精确测试回执 SHA256 `ae2150c64eb222114eb3281ebe9cb16620327a6e920e01a52c9c3b3e3a58ea23`。没有实际渲染/画面、设备、WebGL2、DrawCall 或 FPS/吞吐量验证。
+
+## 可选 CPU 相邻提交段（定向已验收）
+
+`CpuSurfaceBatch.FinishDrawRuns(bindings,maxRuns)` 只在未密封的有效 CPU Batch 上运行。`maxRuns` 为 0..4096；`bindings` 必须与当前全部 Surface 数量、顺序、Actor/Slot/Page 精确对应，每项给正 `TextureId` 与 `RenderStateId`。这些是不透明、单个提交计划内宿主认证的身份，不是文件/GPU 句柄；相同纹理身份必须代表同一实际纹理资源及适用绑定。`RenderStateId` 必须覆盖宿主的所有剩余绘制条件：目标/渲染 pass、变换/投影、viewport、UI 裁剪/scissor、shader、材质、uniform、sampler、PMA、深度/正反面绕序等（包括负缩放引起的策略）。任何外部绘制或画家顺序屏障必须分开提交或给予不同状态身份，即使其它状态相等。库不检查、拥有或推断这些宿主资源；页号不证明跨角色纹理一致性。
+
+只对原始连续 Surface 顺序做一趟元数据扫描；仅当相邻 Surface 的 TextureId、RenderStateId、Blend、Rgb、Dark、Opacity 精确相同且顶点/索引范围连续时合并。所有边界和原始全局索引均保留，绝不重排序、跨不相同的 Surface 合并、重算蒙皮或逐顶点重新验证。返回 `CpuSurfaceDrawPacket`：既有规则的 detached `Packet`（原始 XYUV/索引/Actor/Surface 元数据，含空角色）及 `Runs`（逻辑首/数量、纹理/状态/色调；不执行绘制）。成功调用一次既有 Finish 复制几何并密封，不额外复制几何；任何失配/容量/身份拒绝返回中性空结果且原 Batch 仍可修正、重试或普通 Finish。空角色和空包可用 maxRuns=0；不承诺 OOM 恢复或并发修改安全。
+
+三个小型合成用例实际验证 CPU Rig 输出与原 Finish 逐元素一致、跨角色的显式同纹理/状态连续范围、间隔与不同 tint/blend/opacity 拒绝合并、晚绑定/容量拒绝及空角色。官方 Wang 1.1.0 原生 Linux x64 云环境（非 Kiri），编译器 SHA256 `63412b8b59ceaf38681620231b38f37ca93f5346ed38fa10aa49f06042dce6fc`，CWANG=0、空 PATH、单 worker。strict 705 函数/16 模块/0 诊断；仅 3 个新增测试 Source/WBC/native 各通过 3 个（9 次，无失败、跳过或不支持），四条 stderr 全为空；13 个精确文件（372,994 字节）及自有临时目录清理。首次 strict 仅新增测试辅助函数出现 E_BORROW_WRITE（借用 List 参数不可写），改为返回独立拥有的 binding 后由调用者自己的列表追加；产品源码与断言不变，首次没有执行任何测试。历史 1.0.11 侧车和旧版本不变，旧测试未重复；未独立安装消费者或验收其它平台，不代表实际 GPU、Canvas、WebGL2/微信、DrawCall 或性能测量。

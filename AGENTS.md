@@ -11,3 +11,5 @@
 - 改动后先核对官方编译器版本与发行摘要，执行 `wang check . --ownership`；针对三个原有测试文件与 SharedPose.test.wang、CpuSurfacePacket.test.wang 运行 `wang test FILE --strict -j1`、`--wbc`、`--native`，默认合计原有25+SharedPose3+CpuSurfacePacket3=31 个每后端。不要运行可选 GPU/第三方下载，除非用户明确要求。
 - 换装/精灵覆盖修改骨架实例；文档与测试必须保持"每实例各自加载"的约束。
 - 不支持的 Spine 特性（事件时间线、slot 时间线、IK、deform、outline、PMA 等）不要假装支持，写进 docs/Spine.md 的限制段。
+
+- CPU 相邻绘制段只允许经过既有 CpuSurfaceBatch 验证的元数据；宿主明确认证纹理与完整渲染状态（含 UI clipping/scissor、PMA、shader/材质、目标、屏障等）；只合并原始严格相邻、连续且完整状态/颜色相同的 Surface，不重排或推断设备。候选用官方 Wang 1.1.0 CWANG=0 仅新增小测试定向验收；历史 1.0.11 侧车不偷偷改，旧测试不重复。所有文本/fixture 保留 LF/CRLF 和末尾换行语义、二进制原样。

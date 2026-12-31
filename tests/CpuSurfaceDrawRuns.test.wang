@@ -1,0 +1,118 @@
+import "../src/Spine.wang" as SpineRuntime;
+fn Atlas()->string{return "a.png\nsize:64,64\nbody\nbounds:0,0,20,20\nmark\nbounds:20,0,12,12\n\nb.png\nsize:32,32\ncap\nbounds:0,0,8,8\n";}
+fn Model()->string{
+    return r#"{
+      "skeleton":{"spine":"4.3.75"},
+      "bones":[{"name":"root"}],
+      "slots":[{"name":"one","bone":"root","attachment":"body"},{"name":"two","bone":"root","attachment":"mark"},{"name":"three","bone":"root","attachment":"cap"}],
+      "skins":[{"name":"default","attachments":{
+        "one":{"body":{"width":20,"height":20}},
+        "two":{"mark":{"width":12,"height":12}},
+        "three":{"cap":{"width":8,"height":8}}
+      }}],
+      "animations":{"idle":{"bones":{"root":{"rotate":[{},{"time":1,"value":0}]}}}}
+    }"#;
+}
+fn NewRig()->SpineRuntime.Rig{
+    const rig=SpineRuntime.ParseJson(Model(),Atlas());if(!rig.ok){Panic(rig.error);}
+    Assert(rig.Update(0)&&rig.count==3&&rig.triangles==6);
+    return rig;
+}
+fn Binding(actor:int32,slot:int32,page:int32,texture:int64,state:int64)->SpineRuntime.CpuSurfaceDrawBinding{
+    return new SpineRuntime.CpuSurfaceDrawBinding{Actor:actor,Slot:slot,Page:page,TextureId:texture,RenderStateId:state};
+}
+fn MakeBind(rig:SpineRuntime.Rig,actor:int32,at:int32,texture:int64,state:int64)->SpineRuntime.CpuSurfaceDrawBinding{
+    const surface=rig.surfaces.Get(at);
+    return Binding(actor,surface.slot,surface.page,texture,state);
+}
+fn SamePacket(a:SpineRuntime.CpuSurfacePacket,b:SpineRuntime.CpuSurfacePacket){
+    Assert(a.Ok&&b.Ok);AssertEq(a.XYUV.Len(),b.XYUV.Len());AssertEq(a.Indices.Len(),b.Indices.Len());AssertEq(a.Surfaces.Len(),b.Surfaces.Len());AssertEq(a.Actors.Len(),b.Actors.Len());
+    for i in 0..a.XYUV.Len(){Assert(a.XYUV.Get(i)==b.XYUV.Get(i));}
+    for i in 0..a.Indices.Len(){AssertEq(a.Indices.Get(i),b.Indices.Get(i));}
+    for i in 0..a.Surfaces.Len(){const x=a.Surfaces.Get(i);const y=b.Surfaces.Get(i);Assert(x.Actor==y.Actor&&x.Slot==y.Slot&&x.Page==y.Page&&x.Blend==y.Blend&&x.Rgb==y.Rgb&&x.Dark==y.Dark&&x.Opacity==y.Opacity&&x.FirstVertex==y.FirstVertex&&x.VertexCount==y.VertexCount&&x.FirstIndex==y.FirstIndex&&x.IndexCount==y.IndexCount);}
+    for i in 0..a.Actors.Len(){const x=a.Actors.Get(i);const y=b.Actors.Get(i);Assert(x.FirstSurface==y.FirstSurface&&x.SurfaceCount==y.SurfaceCount&&x.FirstVertex==y.FirstVertex&&x.VertexCount==y.VertexCount&&x.FirstIndex==y.FirstIndex&&x.IndexCount==y.IndexCount);}
+}
+fn CheckCoverage(plan:SpineRuntime.CpuSurfaceDrawPacket,bindings:ReadOnlyList<SpineRuntime.CpuSurfaceDrawBinding>){
+    Assert(plan.Ok&&plan.Packet.Ok);
+    var at:int32=0;var v:int32=0;var n:int32=0;
+    for r in 0..plan.Runs.Len(){
+        const run=plan.Runs.Get(r);Assert(run.FirstSurface==at&&run.FirstVertex==v&&run.FirstIndex==n&&run.SurfaceCount>0);
+        var vertices:int32=0;var indices:int32=0;
+        for k in 0..run.SurfaceCount{
+            const p=plan.Packet.Surfaces.Get(at+k);const b=bindings.Get(at+k);
+            Assert(run.TextureId==b.TextureId&&run.RenderStateId==b.RenderStateId&&run.Blend==p.Blend&&run.Rgb==p.Rgb&&run.Dark==p.Dark&&run.Opacity==p.Opacity);
+            Assert(p.FirstVertex==v+vertices&&p.FirstIndex==n+indices);
+            vertices+=p.VertexCount;indices+=p.IndexCount;
+        }
+        Assert(run.VertexCount==vertices&&run.IndexCount==indices);
+        at+=run.SurfaceCount;v+=vertices;n+=indices;
+    }
+    Assert(at==plan.Packet.Surfaces.Len()&&v*4==plan.Packet.XYUV.Len()&&n==plan.Packet.Indices.Len());
+}
+@Test
+fn DrawRunsAdjacentCrossActorAndExactOriginalPacket(){
+    const a=NewRig();const b=NewRig();
+    const batch=SpineRuntime.CpuSurfaceBatchNew(2,6,24,36);
+    const old=SpineRuntime.CpuSurfaceBatchNew(2,6,24,36);
+    Assert(batch.Append(a,0.0,0.0,1.0,1.0)&&batch.Append(b,9.0,5.0,-1.0,1.0));
+    Assert(old.Append(a,0.0,0.0,1.0,1.0)&&old.Append(b,9.0,5.0,-1.0,1.0));
+    const bindings:List<SpineRuntime.CpuSurfaceDrawBinding> = List.New();
+    bindings.Push(MakeBind(a,0,0,7,42));bindings.Push(MakeBind(a,0,1,7,42));
+    bindings.Push(MakeBind(a,0,2,9,42));bindings.Push(MakeBind(b,1,0,9,42));
+    bindings.Push(MakeBind(b,1,1,9,43));bindings.Push(MakeBind(b,1,2,7,42));
+    const plan=batch.FinishDrawRuns(bindings,4);Assert(plan.Ok&&!batch.Ready());AssertEq(plan.Runs.Len(),4);
+    AssertEq(plan.Runs.Get(0).SurfaceCount,2);AssertEq(plan.Runs.Get(1).SurfaceCount,2);
+    AssertEq(plan.Runs.Get(2).SurfaceCount,1);AssertEq(plan.Runs.Get(3).SurfaceCount,1);
+    Assert(plan.Packet.Surfaces.Get(2).Actor==0&&plan.Packet.Surfaces.Get(3).Actor==1);
+    Assert(plan.Packet.Surfaces.Get(2).Page!=plan.Packet.Surfaces.Get(3).Page);
+    CheckCoverage(plan,bindings);SamePacket(plan.Packet,old.Finish());
+    const x=plan.Packet.XYUV.Get(0);const idx=plan.Packet.Indices.Get(0);
+    a.Close();b.Close();Assert(plan.Packet.XYUV.Get(0)==x&&plan.Packet.Indices.Get(0)==idx);
+    Assert(!batch.Finish().Ok&&!batch.FinishDrawRuns(bindings,4).Ok);
+}
+@Test
+fn DrawRunsRespectTextureStateTintBlendAndInterveningSurface(){
+    const a=NewRig();const b=NewRig();
+    // Valid current surface metadata varies one binding-affecting dimension
+    // at a time; the old CPU packet must preserve these exact scalars.
+    for i in 0..3{
+        const x=a.surfaces.Get(i);x.rgb=0xabcdef;x.dark=0x123456;x.opacity=1.0;x.blend=0;
+        const y=b.surfaces.Get(i);y.rgb=0xaaaaaa;y.dark=0x222222;y.opacity=0.5;y.blend=0;
+    }
+    a.surfaces.Get(1).rgb=0xaaaaaa;a.surfaces.Get(2).rgb=0xaaaaaa;a.surfaces.Get(2).dark=0x222222;
+    b.surfaces.Get(1).blend=1;
+    const last=b.surfaces.Get(2);last.rgb=0xabcdef;last.dark=0x123456;last.opacity=1.0;
+    const batch=SpineRuntime.CpuSurfaceBatchNew(2,6,24,36);
+    Assert(batch.Append(a,0.0,0.0,1.0,1.0)&&batch.Append(b,0.0,0.0,1.0,1.0));
+    const bindings:List<SpineRuntime.CpuSurfaceDrawBinding> = List.New();
+    for i in 0..3{bindings.Push(MakeBind(a,0,i,7,42));}
+    for i in 0..3{bindings.Push(MakeBind(b,1,i,7,42));}
+    const refused=batch.FinishDrawRuns(bindings,5);
+    Assert(!refused.Ok&&!refused.Packet.Ok&&refused.Runs.Len()==0&&batch.Ready()&&batch.SurfaceCount()==6);
+    const plan=batch.FinishDrawRuns(bindings,6);Assert(plan.Ok&&plan.Runs.Len()==6);
+    for i in 0..6{AssertEq(plan.Runs.Get(i).SurfaceCount,1);}
+    Assert(plan.Runs.Get(0).Rgb==plan.Runs.Get(5).Rgb&&plan.Runs.Get(0).Dark==plan.Runs.Get(5).Dark&&plan.Runs.Get(0).Opacity==plan.Runs.Get(5).Opacity&&plan.Runs.Get(0).Blend==plan.Runs.Get(5).Blend);
+    CheckCoverage(plan,bindings);
+}
+@Test
+fn DrawRunsLateBindingRefusalPreservesBuilderAndEmptyActors(){
+    const emptyRig=NewRig();Assert(emptyRig.Slot("one","")&&emptyRig.Slot("two","")&&emptyRig.Slot("three","")&&emptyRig.Update(0)&&emptyRig.count==0);
+    const a=NewRig();const batch=SpineRuntime.CpuSurfaceBatchNew(2,3,12,18);
+    Assert(batch.Append(emptyRig,0.0,0.0,1.0,1.0)&&batch.Append(a,0.0,0.0,1.0,1.0));
+    const bindings:List<SpineRuntime.CpuSurfaceDrawBinding> = List.New();
+    bindings.Push(MakeBind(a,1,0,1,2));bindings.Push(MakeBind(a,1,1,3,2));
+    Assert(!batch.FinishDrawRuns(bindings,3).Ok&&batch.Ready());
+    const s=a.surfaces.Get(2);
+    bindings.Push(Binding(0,s.slot,s.page,3,2));Assert(!batch.FinishDrawRuns(bindings,3).Ok&&batch.Ready());
+    bindings.Set(2,Binding(1,s.slot,s.page+1,3,2));Assert(!batch.FinishDrawRuns(bindings,3).Ok&&batch.Ready());
+    bindings.Set(2,Binding(1,s.slot,s.page,0,2));Assert(!batch.FinishDrawRuns(bindings,3).Ok&&batch.Ready());
+    bindings.Set(2,Binding(1,s.slot,s.page,3,0));Assert(!batch.FinishDrawRuns(bindings,3).Ok&&batch.Ready());
+    bindings.Set(2,Binding(1,s.slot,s.page,3,2));
+    Assert(batch.ActorCount()==2&&batch.SurfaceCount()==3&&batch.VertexCount()==12&&batch.IndexCount()==18);
+    const plan=batch.FinishDrawRuns(bindings,2);Assert(plan.Ok&&plan.Runs.Len()==2);
+    Assert(plan.Packet.Actors.Get(0).SurfaceCount==0&&plan.Packet.Actors.Get(1).SurfaceCount==3);
+    CheckCoverage(plan,bindings);
+    const none:List<SpineRuntime.CpuSurfaceDrawBinding> = List.New();const e=SpineRuntime.CpuSurfaceBatchNew(1,0,0,0);
+    Assert(e.Append(emptyRig,0.0,0.0,1.0,1.0));const zero=e.FinishDrawRuns(none,0);
+    Assert(zero.Ok&&zero.Packet.Actors.Len()==1&&zero.Runs.Len()==0&&zero.Packet.Indices.Len()==0);
+}

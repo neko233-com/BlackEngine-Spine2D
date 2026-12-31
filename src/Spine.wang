@@ -2355,6 +2355,23 @@ pub class CpuSurfaceActor {
 pub class CpuSurfacePacket {
     Ok:bool;XYUV:List<float64>;Indices:List<int32>;Surfaces:List<CpuSurfaceRange>;Actors:List<CpuSurfaceActor>;
 }
+// Opaque host-issued identities for this exact surface in painter order.
+// Equal texture/state IDs certify identical host resources and complete
+// remaining draw state, not merely the same atlas page or actor.
+pub class CpuSurfaceDrawBinding {
+    readonly Actor:int32;readonly Slot:int32;readonly Page:int32;
+    readonly TextureId:int64;readonly RenderStateId:int64;
+}
+pub class CpuSurfaceDrawRun {
+    TextureId:int64;RenderStateId:int64;Blend:int32;Rgb:int64;Dark:int64;Opacity:float64;
+    FirstSurface:int32;SurfaceCount:int32;FirstVertex:int32;VertexCount:int32;FirstIndex:int32;IndexCount:int32;
+}
+pub class CpuSurfaceDrawPacket {
+    readonly Ok:bool;readonly Packet:CpuSurfacePacket;readonly Runs:List<CpuSurfaceDrawRun>;
+}
+fn BadCpuSurfaceDrawPacket()->CpuSurfaceDrawPacket{
+    return new CpuSurfaceDrawPacket{Ok:false,Packet:new CpuSurfacePacket{Ok:false,XYUV:List.New(),Indices:List.New(),Surfaces:List.New(),Actors:List.New()},Runs:List.New()};
+}
 pub class CpuSurfaceBatch {
     private Valid:bool;private Sealed:bool;private ActorCap:int32;private SurfaceCap:int32;private VertexCap:int32;private IndexCap:int32;
     private XYUV:List<float64>;private Indices:List<int32>;private Surfaces:List<CpuSurfaceRange>;private Actors:List<CpuSurfaceActor>;
@@ -2394,6 +2411,29 @@ pub class CpuSurfaceBatch {
             self.Surfaces.Push(new CpuSurfaceRange{Actor:actor,Slot:p.slot,Page:p.page,Blend:p.blend,Rgb:p.rgb,Dark:p.dark,Opacity:p.opacity,FirstVertex:firstV,VertexCount:nv,FirstIndex:firstI,IndexCount:p.indices.Len()});
         }
         self.Actors.Push(new CpuSurfaceActor{FirstSurface:oldS,SurfaceCount:rig.count,FirstVertex:oldV,VertexCount:vertices,FirstIndex:oldI,IndexCount:indices});return true;
+    }
+    // Finish with strictly adjacent compatible draw runs. Only the already
+    // validated private CPU surface metadata is scanned; vertex data is
+    // copied exactly once by the existing detached Finish on success.
+    pub fn FinishDrawRuns(bindings:ReadOnlyList<CpuSurfaceDrawBinding>,maxRuns:int32)->CpuSurfaceDrawPacket{
+        if(!self.Ready()||maxRuns<0||maxRuns>4096||bindings.Len()!=self.Surfaces.Len()){return BadCpuSurfaceDrawPacket();}
+        const runs:List<CpuSurfaceDrawRun> = List.New();
+        for i in 0..self.Surfaces.Len(){
+            const p=self.Surfaces.Get(i);const b=bindings.Get(i);
+            if(b.Actor!=p.Actor||b.Slot!=p.Slot||b.Page!=p.Page||b.TextureId<=0||b.RenderStateId<=0){return BadCpuSurfaceDrawPacket();}
+            if(runs.Len()>0){
+                const last=runs.Get(runs.Len()-1);
+                if(last.TextureId==b.TextureId&&last.RenderStateId==b.RenderStateId&&last.Blend==p.Blend&&last.Rgb==p.Rgb&&last.Dark==p.Dark&&last.Opacity==p.Opacity&&
+                    last.FirstSurface+last.SurfaceCount==i&&last.FirstVertex+last.VertexCount==p.FirstVertex&&last.FirstIndex+last.IndexCount==p.FirstIndex){
+                    last.SurfaceCount+=1;last.VertexCount+=p.VertexCount;last.IndexCount+=p.IndexCount;continue;
+                }
+            }
+            if(runs.Len()>=maxRuns){return BadCpuSurfaceDrawPacket();}
+            runs.Push(new CpuSurfaceDrawRun{TextureId:b.TextureId,RenderStateId:b.RenderStateId,Blend:p.Blend,Rgb:p.Rgb,Dark:p.Dark,Opacity:p.Opacity,
+                FirstSurface:i,SurfaceCount:1,FirstVertex:p.FirstVertex,VertexCount:p.VertexCount,FirstIndex:p.FirstIndex,IndexCount:p.IndexCount});
+        }
+        const packet=self.Finish();
+        return new CpuSurfaceDrawPacket{Ok:packet.Ok,Packet:packet,Runs:runs};
     }
     pub fn Finish()->CpuSurfacePacket{
         const out=new CpuSurfacePacket{Ok:false,XYUV:List.New(),Indices:List.New(),Surfaces:List.New(),Actors:List.New()};

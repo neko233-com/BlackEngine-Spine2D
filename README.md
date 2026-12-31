@@ -72,3 +72,7 @@ wang run tests/Verify.wang -- --fetch --gpu --reference
 - 测试清单在 [models.lock](tests/reference/models.lock) 和 [runtimes.lock](tests/reference/runtimes.lock)。下载输入、原生程序和日志只写入 `build/`。第三方示例和官方运行库不随源码提交，使用前请查看 [Spine 许可](https://esotericsoftware.com/spine-runtimes-license)。
 
 历史参考验证覆盖 Spine 4.1.17、4.2.22、4.3.75-beta 导出。其他版本、反向凹裁剪和任意混合组合不在验证范围内。图集使用 PNG 页。不是官方 Runtime。
+
+## 可选 CPU 相邻绘制段（定向已验收）
+
+`CpuSurfaceBatch.FinishDrawRuns(bindings,maxRuns)` 在已验证的 CPU 紧凑包上一次性生成提交段。每个 Surface 由宿主按原顺序明确声明 Actor/Slot/Page、正整数 TextureId 与完整 RenderStateId；只有相邻且顶点/索引连续、同纹理/完整状态、blend/RGB/dark/opacity 精确相同的 Surface 可以合并。保留原始画家顺序与空角色、全部原始 Surface 元数据和索引，不根据图集页号推断纹理身份。不跨宿主插入的绘制、不同 UI 裁剪/渲染状态或透明顺序屏障；宿主负责完整状态身份和资源。拒绝不密封原计划，普通 Finish 不变。官方 Wang 1.1.0 原生 Linux x64 云环境（非 Kiri）CWANG=0、空 PATH、单 worker 定向验收：strict 705 函数/16 模块/0 诊断，新增 3 项 Source/WBC/native 各 3/3（9 次），旧测试未重复，临时目录已清理。仅逻辑数据，不承诺实际 DrawCall、帧率或 GPU。详见 [GPU 数据约定](docs/GPU.md)。
