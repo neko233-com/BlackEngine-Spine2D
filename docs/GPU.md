@@ -23,7 +23,7 @@
 
 [独立读回用例](../tests/reference/GpuReadback.wang) 展示贴图创建、绑定、着色器编译和浮点读回。[数据用例](../tests/Gpu.test.wang) 覆盖权重、变形、零透明度、换装、绘制顺序、实例隔离及回退。
 
-## 可选共享姿态页（v1.1.0 后的开发源码）
+## 可选共享姿态页（v1.1.1）
 
 `SharedPosePageNew(maxActors,maxRows,maxStaticScalars,maxCompareScalars)` 创建一次性、纯数据宿主页计划：显式最多128个提交角色、1024个256纹素宽的RGBA姿态行、262144个静态标量及4194304个保守的静态验证/比较标量，最多16种静态布局。不改变默认 `Rig.Update` / `Rig.UpdateGpu`、着色器或实例各自加载的约定。每次 `Append(rig,tx,ty)` 应在该实例本次成功 UpdateGpu 后同步调用；若调用方改变未重新采样的实例，不能通过旧 ready 或 revision 推断新鲜度。计划不拥有或保存 Rig；不识别文件、图集纹理或 GPU 资源。
 

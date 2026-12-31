@@ -8,7 +8,7 @@
 
 ```toml
 [dependencies]
-Spine2D = { git = "https://github.com/neko233-com/BlackEngine-Spine2D", tag = "v1.1.0" }
+Spine2D = { git = "https://github.com/neko233-com/BlackEngine-Spine2D", tag = "v1.1.1" }
 ```
 
 ```wang
@@ -36,7 +36,11 @@ JSON 用 `ParseJson(text, sheet)`。每个角色调用一次解析，分别持�
 
 调用 `UpdateGpu(ticks)` 后先检查返回值，再检查 `rig.gpu.ready`。为真时宿主使用 [GPU 数据约定](docs/GPU.md) 和 `SkinningGLSL()`，为假时使用同一帧已生成的 CPU 网格，并可通过 `rig.gpu.reason` 了解原因。宿主缺少浮点纹理或顶点纹理采样能力时直接用 `Update`。需要同一时刻的 CPU 数据可调用 `CpuMesh()`，不要重复推进时钟。
 
+可选共享姿态页 `SharedPosePageNew` 自 v1.1.1 提供；将各角色当次 `UpdateGpu` 后的姿态按调用顺序复制进共享页，静态几何精确比较而非跨角色 revision，保留 CPU 回退标记与独立纹理绑定。默认不变。详见 [GPU 数据约定](docs/GPU.md)。
+
 ## 自测
+
+v1.1.1 对应纯数据共享姿态页源码 e1742fb7：官方 Wang1.0.11 Apple ARM64 CWANG=0 package strict685/15 零诊断，原有25加新增3各在 Source/WBC/native 通过，共84次，无额外设备/参考运行；本版本元数据修改不改变实际验收的产品/测试字节。独立 Git 精确完整提交和 v3 锁仍为消费要求。
 
 1.1.0 是独立纯运行时源包版本；不代表 BlackEngine 引擎整体发布或物理 GPU 验收。发布前已用官方 1.0.11 从独立 Git 消费项目安装精确 338f2d4 源码阶段，生成 v3 锁，严格所有权无诊断，现有公开 API 14 项在 Source/WBC/native 各通过。安装标签版本同样要求精确完整提交，不使用浮动依赖。
 
